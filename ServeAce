@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>網球開波 AI 骨架分析器 V1.1 | Tennis Serve Pose AI</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            court: {
+              dark: '#0B1118',
+              panel: '#131C27',
+              card: '#1A2533',
+              border: '#263547',
+              green: '#10B981',
+              lime: '#A3E635',
+              cyan: '#22D3EE',
+              orange: '#FB923C',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0B1118;
+      color: #F1F5F9;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B1118;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #263547;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3B526E;
+    }
+    .video-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: radial-gradient(circle at center, #162231 0%, #090E14 100%);
+      overflow: hidden;
+    }
+    .video-stage video,
+    .video-stage canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .video-stage canvas {
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-court-lime selection:text-court-dark">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-court-panel/95 backdrop-blur border-b border-court-border px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-court-lime to-court-green flex items-center justify-center text-court-dark font-black text-xl shadow-lg shadow-court-lime/20">
+          🎾
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">網球開波 AI 骨架分析器</h1>
+            <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-court-lime/15 text-court-lime border border-court-lime/30">V1.1</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">最佳規格：單次開波 3–5 秒 · 1080p 60fps · 上限 50MB</p>
+        </div>
+      </div>
+
+      <!-- Global Settings & AI Status -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Dominant Hand Toggle -->
+        <div class="flex items-center bg-court-dark p-1 rounded-xl border border-court-border">
+          <span class="text-xs text-slate-400 px-2 font-medium">持拍手:</span>
+          <button id="btnHandRight" onclick="setDominantHand('right')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-court-lime text-court-dark shadow">
+            右手 (Right)
+          </button>
+          <button id="btnHandLeft" onclick="setDominantHand('left')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">
+            左手 (Left)
+          </button>
+        </div>
+
+        <!-- Skeleton Visibility Toggle -->
+        <button id="btnToggleSkeleton" onclick="toggleSkeletonOverlay()" class="px-3 py-2 rounded-xl text-xs font-bold bg-court-card border border-court-border text-court-cyan hover:bg-slate-800 transition flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-court-cyan"></span>
+          火柴人骨架：開
+        </button>
+
+        <!-- AI Engine Status Badge -->
+        <div id="aiStatusBadge" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+          <span>載入 AI 骨架模型中...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Non-blocking Notification Banner -->
+  <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-court-card border border-court-lime/50 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-start gap-3 transition-all">
+    <span id="toastIcon" class="text-lg">💡</span>
+    <div class="text-xs leading-relaxed" id="toastMessage">通知訊息</div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 space-y-4">
+
+    <!-- Upload Guardrail & Optimal Specs Info Banner -->
+    <div class="bg-court-panel/80 border border-court-border rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2 text-slate-300">
+        <span class="px-2 py-0.5 rounded-md bg-court-lime/15 text-court-lime font-bold">上傳把關已啟用</span>
+        <span>建議截取單次開波 <strong>3–5 秒</strong>（1080p 60fps），系統限制最大 <strong>50MB</strong> / 最長 <strong>15 秒</strong>，確保手機瀏覽器極速運算不閃退。</span>
+      </div>
+      <div id="uploadSpecStatus" class="text-[11px] font-mono text-slate-400">
+        尚未載入影片
+      </div>
+    </div>
+
+    <!-- Dual-Panel Comparison Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+      <!-- LEFT PANEL: User Serve Video -->
+      <div class="bg-court-panel border border-court-border rounded-2xl overflow-hidden flex flex-col shadow-xl">
+        <div class="px-4 py-3 border-b border-court-border flex flex-wrap items-center justify-between gap-2 bg-court-card/50">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-court-lime"></span>
+            <h2 class="font-bold text-sm sm:text-base text-white">我嘅開波動作 (My Serve)</h2>
+          </div>
+          <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-court-lime hover:bg-lime-300 text-court-dark font-bold text-xs transition shadow flex items-center gap-1.5">
+            <span>📁 上載開波影片 (≤50MB)</span>
+            <input id="inputUserVideo" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event, 'user')" />
+          </label>
+        </div>
+
+        <!-- Video + Skeleton Canvas Container -->
+        <div class="video-stage" id="userStage">
+          <video id="userVideo" playsinline muted preload="auto"></video>
+          <canvas id="userCanvas"></canvas>
+
+          <!-- Empty State Overlay -->
+          <div id="userEmptyState" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-court-dark/85 backdrop-blur-sm">
+            <div class="w-14 h-14 rounded-2xl bg-court-card border border-court-border flex items-center justify-center text-2xl mb-3">
+              🎥
+            </div>
+            <p class="text-sm font-bold text-white mb-1">尚未上載你嘅開波影片</p>
+            <p class="text-xs text-slate-400 max-w-xs mb-3">
+              請先喺 iPhone 相簿將開波片裁剪至 <strong class="text-court-lime">3–5 秒</strong>（上限 15 秒 / 50MB），並確保已從 iCloud 下載至本機。
+            </p>
+            <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-court-lime hover:bg-lime-300 text-court-dark font-extrabold text-xs transition shadow-lg">
+              選擇本地影片檔案
+              <input type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event, 'user')" />
+            </label>
+          </div>
+
+          <!-- Upload Guardrail Warning / Error Overlay -->
+          <div id="uploadAlertOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-court-dark/95 backdrop-blur-md z-20">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-2xl mb-3">
+              ✂️
+            </div>
+            <h3 id="uploadAlertTitle" class="text-sm font-extrabold text-rose-300 mb-1">影片超出分析規格限制</h3>
+            <p id="uploadAlertDesc" class="text-xs text-slate-300 max-w-sm mb-4 leading-relaxed"></p>
+            <label class="cursor-pointer px-4 py-2 rounded-xl bg-court-lime hover:bg-lime-300 text-court-dark font-extrabold text-xs transition shadow">
+              重新選擇已裁剪影片
+              <input type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event, 'user')" />
+            </label>
+          </div>
+
+          <!-- Live HUD Angles Badge -->
+          <div id="userLiveHud" class="hidden absolute top-2.5 left-2.5 bg-court-dark/85 backdrop-blur-md border border-court-border/80 rounded-xl px-3 py-2 text-[11px] space-y-1 pointer-events-none">
+            <div class="font-bold text-court-lime flex items-center justify-between gap-4">
+              <span>即時關節角度</span>
+              <span id="userFrameTime" class="text-slate-400 font-mono">0.00s</span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-slate-200 font-mono">
+              <span>手肘: <strong id="hudUserElbow" class="text-court-lime">--°</strong></span>
+              <span>前膝: <strong id="hudUserFrontKnee" class="text-court-cyan">--°</strong></span>
+              <span>後膝: <strong id="hudUserBackKnee" class="text-purple-300">--°</strong></span>
+              <span>肩傾: <strong id="hudUserShoulderTilt" class="text-court-orange">--°</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Individual Scrub & 60fps Frame Controls -->
+        <div class="p-3 bg-court-dark/60 border-t border-court-border space-y-2">
+          <div class="flex items-center gap-2">
+            <button onclick="toggleSinglePlay('user')" class="px-2.5 py-1.5 rounded-lg bg-court-card hover:bg-slate-700 text-xs font-bold text-white border border-court-border">
+              ⏯ 播放/暫停
+            </button>
+            <button onclick="stepFrame('user', -1)" class="px-2.5 py-1.5 rounded-lg bg-court-card hover:bg-slate-700 text-xs font-bold text-slate-200 border border-court-border" title="後退 1 格 (1/60s)">
+              ◀ -1 格
+            </button>
+            <button onclick="stepFrame('user', 1)" class="px-2.5 py-1.5 rounded-lg bg-court-card hover:bg-slate-700 text-xs font-bold text-slate-200 border border-court-border" title="前進 1 格 (1/60s)">
+              +1 格 ▶
+            </button>
+            <input id="userScrubber" type="range" min="0" max="100" step="0.1" value="0" oninput="scrubVideo('user', this.value)" class="flex-1 accent-court-lime cursor-pointer h-1.5 bg-court-card rounded-lg" />
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: Pro Reference Video OR Built-in Pro Skeleton Simulator -->
+      <div class="bg-court-panel border border-court-border rounded-2xl overflow-hidden flex flex-col shadow-xl">
+        <div class="px-4 py-3 border-b border-court-border flex flex-wrap items-center justify-between gap-2 bg-court-card/50">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-court-cyan"></span>
+            <h2 class="font-bold text-sm sm:text-base text-white">職業球員參考 (Pro Reference)</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnProSimMode" onclick="activateProSimulator()" class="px-2.5 py-1.5 rounded-xl bg-court-cyan/20 text-court-cyan border border-court-cyan/40 hover:bg-court-cyan/30 font-bold text-xs transition">
+              🤖 內置職業骨架模型
+            </button>
+            <label class="cursor-pointer px-2.5 py-1.5 rounded-xl bg-court-card hover:bg-slate-700 text-slate-200 border border-court-border font-bold text-xs transition">
+              📁 上載參考片
+              <input id="inputProVideo" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event, 'pro')" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Pro Video + Canvas Container -->
+        <div class="video-stage" id="proStage">
+          <video id="proVideo" playsinline muted preload="auto" class="hidden"></video>
+          <canvas id="proCanvas"></canvas>
+
+          <!-- Pro Reference HUD Overlay -->
+          <div id="proLiveHud" class="absolute top-2.5 left-2.5 bg-court-dark/85 backdrop-blur-md border border-court-border/80 rounded-xl px-3 py-2 text-[11px] space-y-1 pointer-events-none">
+            <div class="font-bold text-court-cyan flex items-center justify-between gap-4">
+              <span id="proModeLabel">職業標準生物力學模擬</span>
+              <span id="proPhaseBadge" class="text-court-lime font-mono">2. 獎盃姿勢</span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-slate-200 font-mono">
+              <span>手肘: <strong id="hudProElbow" class="text-court-lime">92°</strong></span>
+              <span>前膝: <strong id="hudProFrontKnee" class="text-court-cyan">118°</strong></span>
+              <span>後膝: <strong id="hudProBackKnee" class="text-purple-300">124°</strong></span>
+              <span>肩傾: <strong id="hudProShoulderTilt" class="text-court-orange">34°</strong></span>
+            </div>
+          </div>
+
+          <!-- Pro Simulator Quick Phase Jump Pills -->
+          <div id="proSimPhasePills" class="absolute bottom-2.5 right-2.5 flex flex-wrap gap-1">
+            <button onclick="setProSimProgress(0.20)" class="px-2 py-1 rounded-lg bg-court-dark/85 hover:bg-court-cyan hover:text-court-dark text-[10px] font-bold text-slate-200 border border-court-border transition">1.拋球</button>
+            <button onclick="setProSimProgress(0.45)" class="px-2 py-1 rounded-lg bg-court-dark/85 hover:bg-court-cyan hover:text-court-dark text-[10px] font-bold text-slate-200 border border-court-border transition">2.獎盃姿勢</button>
+            <button onclick="setProSimProgress(0.72)" class="px-2 py-1 rounded-lg bg-court-dark/85 hover:bg-court-cyan hover:text-court-dark text-[10px] font-bold text-slate-200 border border-court-border transition">3.拍頭下墜</button>
+            <button onclick="setProSimProgress(0.92)" class="px-2 py-1 rounded-lg bg-court-dark/85 hover:bg-court-cyan hover:text-court-dark text-[10px] font-bold text-slate-200 border border-court-border transition">4.擊球點</button>
+          </div>
+        </div>
+
+        <!-- Pro Panel Controls -->
+        <div class="p-3 bg-court-dark/60 border-t border-court-border space-y-2">
+          <div class="flex items-center gap-2">
+            <button onclick="toggleSinglePlay('pro')" class="px-2.5 py-1.5 rounded-lg bg-court-card hover:bg-slate-700 text-xs font-bold text-white border border-court-border">
+              ⏯ 播放/暫停
+            </button>
+            <button onclick="stepFrame('pro', -1)" class="px-2.5 py-1.5 rounded-lg bg-court-card hover:bg-slate-700 text-xs font-bold text-slate-200 border border-court-border">
+              ◀ -1 格
+            </button>
+            <button onclick="stepFrame('pro', 1)" class="px-2.5 py-1.5 rounded-lg bg-court-card hover:bg-slate-700 text-xs font-bold text-slate-200 border border-court-border">
+              +1 格 ▶
+            </button>
+            <input id="proScrubber" type="range" min="0" max="100" step="0.1" value="45" oninput="scrubVideo('pro', this.value)" class="flex-1 accent-court-cyan cursor-pointer h-1.5 bg-court-card rounded-lg" />
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- SYNC PLAYBACK & 4-PHASE KEYFRAME CAPTURE BAR -->
+    <section class="bg-court-panel border border-court-border rounded-2xl p-4 shadow-xl space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        
+        <!-- Sync Controls -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">雙畫面同步控制 (Sync Playback)</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnSyncPlay" onclick="toggleSyncPlay()" class="px-4 py-2.5 rounded-xl bg-court-green hover:bg-emerald-400 text-court-dark font-extrabold text-xs sm:text-sm transition shadow-lg shadow-court-green/20 flex items-center gap-1.5">
+              <span>⏯ 同步播放 / 暫停</span>
+            </button>
+            <button onclick="stepSyncFrames(-1)" class="px-3 py-2.5 rounded-xl bg-court-card hover:bg-slate-700 text-white font-bold text-xs border border-court-border transition">
+              ⏮ 同步 -1 格
+            </button>
+            <button onclick="stepSyncFrames(1)" class="px-3 py-2.5 rounded-xl bg-court-card hover:bg-slate-700 text-white font-bold text-xs border border-court-border transition">
+              同步 +1 格 ⏭
+            </button>
+
+            <!-- Speed Selector -->
+            <div class="flex items-center bg-court-dark p-1 rounded-xl border border-court-border">
+              <span class="text-[11px] text-slate-400 px-2">慢鏡速度:</span>
+              <button onclick="setPlaybackSpeed(0.25)" id="spd-0.25" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white">0.25x</button>
+              <button onclick="setPlaybackSpeed(0.5)" id="spd-0.5" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-court-lime text-court-dark">0.5x</button>
+              <button onclick="setPlaybackSpeed(1.0)" id="spd-1" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white">1.0x</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Serve Phase Keyframe Capture Buttons -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-court-lime uppercase tracking-wider flex items-center gap-1.5">
+            <span>📸 鎖定開波 4 大關鍵階段（定格後點擊記錄角度）</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button onclick="capturePhaseKeyframe('release')" class="px-3 py-2.5 rounded-xl bg-court-card hover:bg-court-lime hover:text-court-dark border border-court-border hover:border-court-lime text-xs font-bold text-white transition flex flex-col items-center text-center">
+              <span class="text-[10px] opacity-75">階段 1</span>
+              <span>1. 拋球最高點</span>
+            </button>
+            <button onclick="capturePhaseKeyframe('trophy')" class="px-3 py-2.5 rounded-xl bg-court-card hover:bg-court-lime hover:text-court-dark border border-court-border hover:border-court-lime text-xs font-bold text-white transition flex flex-col items-center text-center">
+              <span class="text-[10px] opacity-75">階段 2</span>
+              <span>2. 獎盃姿勢</span>
+            </button>
+            <button onclick="capturePhaseKeyframe('drop')" class="px-3 py-2.5 rounded-xl bg-court-card hover:bg-court-lime hover:text-court-dark border border-court-border hover:border-court-lime text-xs font-bold text-white transition flex flex-col items-center text-center">
+              <span class="text-[10px] opacity-75">階段 3</span>
+              <span>3. 拍頭下墜</span>
+            </button>
+            <button onclick="capturePhaseKeyframe('contact')" class="px-3 py-2.5 rounded-xl bg-court-card hover:bg-court-lime hover:text-court-dark border border-court-border hover:border-court-lime text-xs font-bold text-white transition flex flex-col items-center text-center">
+              <span class="text-[10px] opacity-75">階段 4</span>
+              <span>4. 擊球點</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- LIVE BIOMECHANICAL TELEMETRY DASHBOARD -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-court-panel border border-court-border rounded-2xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-400">持拍手手肘角度</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-court-lime"></span>
+        </div>
+        <div class="my-2 flex items-baseline gap-2">
+          <span id="cardUserElbow" class="text-2xl sm:text-3xl font-black text-white font-mono">--°</span>
+          <span class="text-xs text-slate-400 font-mono">vs 職業 <strong id="cardProElbow" class="text-court-cyan">92°</strong></span>
+        </div>
+        <div class="text-[11px] text-slate-400 bg-court-dark/70 px-2.5 py-1 rounded-lg">
+          理想區間：獎盃 <span class="text-court-lime font-semibold">80°–105°</span> ｜ 擊球 <span class="text-court-lime font-semibold">165°–180°</span>
+        </div>
+      </div>
+
+      <div class="bg-court-panel border border-court-border rounded-2xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-400">前膝屈膝蓄力角度</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-court-cyan"></span>
+        </div>
+        <div class="my-2 flex items-baseline gap-2">
+          <span id="cardUserFrontKnee" class="text-2xl sm:text-3xl font-black text-white font-mono">--°</span>
+          <span class="text-xs text-slate-400 font-mono">vs 職業 <strong id="cardProFrontKnee" class="text-court-cyan">118°</strong></span>
+        </div>
+        <div class="text-[11px] text-slate-400 bg-court-dark/70 px-2.5 py-1 rounded-lg">
+          獎盃姿勢理想屈膝：<span class="text-court-cyan font-semibold">110°–130°</span>（蹬地發力關鍵）
+        </div>
+      </div>
+
+      <div class="bg-court-panel border border-court-border rounded-2xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-400">後膝支撐角度</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+        </div>
+        <div class="my-2 flex items-baseline gap-2">
+          <span id="cardUserBackKnee" class="text-2xl sm:text-3xl font-black text-white font-mono">--°</span>
+          <span class="text-xs text-slate-400 font-mono">vs 職業 <strong id="cardProBackKnee" class="text-court-cyan">124°</strong></span>
+        </div>
+        <div class="text-[11px] text-slate-400 bg-court-dark/70 px-2.5 py-1 rounded-lg">
+          蓄力期雙膝同步微蹲：<span class="text-purple-300 font-semibold">115°–135°</span>
+        </div>
+      </div>
+
+      <div class="bg-court-panel border border-court-border rounded-2xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-400">肩線傾斜角度 (Shoulder Tilt)</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-court-orange"></span>
+        </div>
+        <div class="my-2 flex items-baseline gap-2">
+          <span id="cardUserShoulderTilt" class="text-2xl sm:text-3xl font-black text-white font-mono">--°</span>
+          <span class="text-xs text-slate-400 font-mono">vs 職業 <strong id="cardProShoulderTilt" class="text-court-cyan">34°</strong></span>
+        </div>
+        <div class="text-[11px] text-slate-400 bg-court-dark/70 px-2.5 py-1 rounded-lg">
+          獎盃姿勢非持拍肩高於持拍肩：<span class="text-court-orange font-semibold">25°–40°</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-PHASE KEYFRAME BREAKDOWN & STEP-BY-STEP AI DIAGNOSTIC REPORT -->
+    <section class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+      
+      <!-- 4-Phase Captured Cards -->
+      <div class="xl:col-span-2 bg-court-panel border border-court-border rounded-2xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-court-border pb-3">
+          <div>
+            <h3 class="text-base font-extrabold text-white">📊 4 階段動作拆解報告 (4-Phase Breakdown)</h3>
+            <p class="text-xs text-slate-400">喺上方影片逐格去到對應動作時按「階段按鈕」，系統會自動擷取骨架畫面同角度數據</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="saveSessionToHistory()" class="px-3 py-1.5 rounded-xl bg-court-cyan/20 hover:bg-court-cyan/30 text-court-cyan border border-court-cyan/40 text-xs font-bold transition">
+              💾 儲存今次紀錄
+            </button>
+            <button onclick="clearCapturedPhases()" class="px-3 py-1.5 rounded-xl bg-court-card hover:bg-rose-950/60 text-xs font-bold text-slate-300 hover:text-rose-300 border border-court-border transition">
+              清除重設
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="phaseCardsContainer">
+          <!-- Phase 1 Card -->
+          <div id="phase-card-release" class="bg-court-dark border border-court-border rounded-xl p-3 flex flex-col justify-between space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-court-lime">1. 拋球最高點</span>
+              <span id="phase-time-release" class="text-[10px] font-mono text-slate-500">未擷取</span>
+            </div>
+            <div id="phase-img-release" class="aspect-video rounded-lg bg-court-card border border-dashed border-court-border flex items-center justify-center text-[11px] text-slate-500 overflow-hidden">
+              定格後按「1. 拋球最高點」
+            </div>
+            <div id="phase-metrics-release" class="text-[11px] font-mono text-slate-400 space-y-0.5">
+              <div>手肘: --° | 前膝: --°</div>
+              <div>肩線傾斜: --°</div>
+            </div>
+          </div>
+
+          <!-- Phase 2 Card -->
+          <div id="phase-card-trophy" class="bg-court-dark border border-court-border rounded-xl p-3 flex flex-col justify-between space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-court-lime">2. 獎盃姿勢</span>
+              <span id="phase-time-trophy" class="text-[10px] font-mono text-slate-500">未擷取</span>
+            </div>
+            <div id="phase-img-trophy" class="aspect-video rounded-lg bg-court-card border border-dashed border-court-border flex items-center justify-center text-[11px] text-slate-500 overflow-hidden">
+              定格後按「2. 獎盃姿勢」
+            </div>
+            <div id="phase-metrics-trophy" class="text-[11px] font-mono text-slate-400 space-y-0.5">
+              <div>手肘: --° | 前膝: --°</div>
+              <div>肩線傾斜: --°</div>
+            </div>
+          </div>
+
+          <!-- Phase 3 Card -->
+          <div id="phase-card-drop" class="bg-court-dark border border-court-border rounded-xl p-3 flex flex-col justify-between space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-court-lime">3. 拍頭下墜</span>
+              <span id="phase-time-drop" class="text-[10px] font-mono text-slate-500">未擷取</span>
+            </div>
+            <div id="phase-img-drop" class="aspect-video rounded-lg bg-court-card border border-dashed border-court-border flex items-center justify-center text-[11px] text-slate-500 overflow-hidden">
+              定格後按「3. 拍頭下墜」
+            </div>
+            <div id="phase-metrics-drop" class="text-[11px] font-mono text-slate-400 space-y-0.5">
+              <div>手肘: --° | 前膝: --°</div>
+              <div>肩線傾斜: --°</div>
+            </div>
+          </div>
+
+          <!-- Phase 4 Card -->
+          <div id="phase-card-contact" class="bg-court-dark border border-court-border rounded-xl p-3 flex flex-col justify-between space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-court-lime">4. 擊球點</span>
+              <span id="phase-time-contact" class="text-[10px] font-mono text-slate-500">未擷取</span>
+            </div>
+            <div id="phase-img-contact" class="aspect-video rounded-lg bg-court-card border border-dashed border-court-border flex items-center justify-center text-[11px] text-slate-500 overflow-hidden">
+              定格後按「4. 擊球點」
+            </div>
+            <div id="phase-metrics-contact" class="text-[11px] font-mono text-slate-400 space-y-0.5">
+              <div>手肘: --° | 前膝: --°</div>
+              <div>肩線傾斜: --°</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Biomechanical Diagnostic Summary Panel -->
+      <div class="bg-court-panel border border-court-border rounded-2xl p-4 flex flex-col justify-between space-y-3">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-court-border pb-3">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🧠</span>
+              <h3 class="text-base font-extrabold text-white">AI 逐步動作診斷與建議</h3>
+            </div>
+            <button onclick="generateDiagnosticReport()" class="px-3 py-1.5 rounded-xl bg-court-lime hover:bg-lime-300 text-court-dark font-extrabold text-xs transition shadow">
+              重新分析
+            </button>
+          </div>
+
+          <div id="diagnosticOutput" class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed max-h-[340px] overflow-y-auto pr-1">
+            <div class="p-3 rounded-xl bg-court-dark/80 border border-court-border text-slate-400">
+              <p class="font-bold text-white mb-1">📋 使用指引：</p>
+              <ol class="list-decimal list-inside space-y-1 text-xs">
+                <li>先將 Insta360 匯出嘅片裁剪至 <strong>3–5 秒</strong>，再喺左上角上載。</li>
+                <li>用「+1 格 / -1 格」去到<strong>獎盃姿勢</strong>或<strong>擊球點</strong>，按對應階段按鈕鎖定角度。</li>
+                <li>完成後可按「💾 儲存今次紀錄」保存於手機瀏覽器對比進步幅度。</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+
+        <!-- Legend Footer -->
+        <div class="pt-2 border-t border-court-border flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span class="font-semibold">骨架配色：</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-court-lime inline-block"></i>持拍手</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-court-orange inline-block"></i>拋球手</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-court-cyan inline-block"></i>軀幹肩線</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-fuchsia-400 inline-block"></i>下肢雙腿</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- SAVED SESSION HISTORY LOGS (LOCALSTORAGE) -->
+    <section class="bg-court-panel border border-court-border rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-court-border pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="text-base">🗂️</span>
+          <h3 class="text-sm sm:text-base font-extrabold text-white">本機練波分析紀錄 (Saved Session Logs)</h3>
+        </div>
+        <button onclick="clearSavedHistory()" class="text-xs text-slate-400 hover:text-rose-300 font-semibold transition">
+          清空全部紀錄
+        </button>
+      </div>
+      <div id="historyLogsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+        <div class="text-slate-500 py-2">暫無已儲存紀錄。鎖定開波階段後按「💾 儲存今次紀錄」即可保存數據。</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MediaPipe Pose Landmarker ES Module & Application Logic -->
+  <script type="module">
+    import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    // =========================================================================
+    // 1. UPLOAD GUARDRAIL CONSTANTS & GLOBAL STATE
+    // =========================================================================
+    const MAX_FILE_SIZE_MB = 50;
+    const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+    const OPTIMAL_MAX_DURATION_SEC = 10;
+    const HARD_MAX_DURATION_SEC = 15;
+    const HISTORY_STORAGE_KEY = 'tennis_serve_ai_logs_v1';
+
+    const state = {
+      poseLandmarker: null,
+      isModelReady: false,
+      dominantHand: 'right',
+      showSkeleton: true,
+      playbackSpeed: 0.5,
+      proMode: 'simulator',
+      proSimProgress: 0.45,
+      proSimPlaying: false,
+      lastSimTimestamp: 0,
+      userAngles: null,
+      proAngles: null,
+      userLandmarks: null,
+      currentFileName: '',
+      capturedPhases: {
+        release: null,
+        trophy: null,
+        drop: null,
+        contact: null
+      },
+      lastUserVideoTime: -1,
+      lastProVideoTime: -1
+    };
+
+    const userVideo = document.getElementById('userVideo');
+    const userCanvas = document.getElementById('userCanvas');
+    const userCtx = userCanvas.getContext('2d');
+
+    const proVideo = document.getElementById('proVideo');
+    const proCanvas = document.getElementById('proCanvas');
+    const proCtx = proCanvas.getContext('2d');
+
+    // =========================================================================
+    // 2. INITIALIZE MEDIAPIPE POSE LANDMARKER
+    // =========================================================================
+    async function initPoseLandmarker() {
+      const badge = document.getElementById('aiStatusBadge');
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        state.poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.5,
+          minPosePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+
+        state.isModelReady = true;
+        badge.className = "px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-2";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>AI 骨架模型就緒</span>`;
+        showToast("AI 姿態辨識模型載入完成！請選擇 3–5 秒開波影片開始分析。");
+      } catch (err) {
+        console.error("MediaPipe initialization error:", err);
+        badge.className = "px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 flex items-center gap-2";
+        badge.innerHTML = `<span>⚠️ 模型載入失敗（請檢查網絡連線）</span>`;
+      }
+    }
+
+    // =========================================================================
+    // 3. BIOMECHANICAL GEOMETRY & ANGLE CALCULATIONS
+    // =========================================================================
+    function calculateAngle(a, b, c) {
+      if (!a || !b || !c) return null;
+      const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+      let angle = Math.abs((radians * 180.0) / Math.PI);
+      if (angle > 180.0) angle = 360.0 - angle;
+      return Math.round(angle);
+    }
+
+    function calculateShoulderTilt(leftShoulder, rightShoulder) {
+      if (!leftShoulder || !rightShoulder) return null;
+      const dy = Math.abs(leftShoulder.y - rightShoulder.y);
+      const dx = Math.abs(leftShoulder.x - rightShoulder.x) || 0.0001;
+      return Math.round((Math.atan2(dy, dx) * 180.0) / Math.PI);
+    }
+
+    function extractServeMetrics(landmarks) {
+      if (!landmarks || landmarks.length < 29) return null;
+      const isRight = state.dominantHand === 'right';
+
+      const hitShoulder = isRight ? landmarks[12] : landmarks[11];
+      const hitElbow    = isRight ? landmarks[14] : landmarks[13];
+      const hitWrist    = isRight ? landmarks[16] : landmarks[15];
+
+      const frontHip   = isRight ? landmarks[23] : landmarks[24];
+      const frontKnee  = isRight ? landmarks[25] : landmarks[26];
+      const frontAnkle = isRight ? landmarks[27] : landmarks[28];
+
+      const backHip    = isRight ? landmarks[24] : landmarks[23];
+      const backKnee   = isRight ? landmarks[26] : landmarks[25];
+      const backAnkle  = isRight ? landmarks[28] : landmarks[27];
+
+      return {
+        elbow: calculateAngle(hitShoulder, hitElbow, hitWrist),
+        frontKnee: calculateAngle(frontHip, frontKnee, frontAnkle),
+        backKnee: calculateAngle(backHip, backKnee, backAnkle),
+        shoulderTilt: calculateShoulderTilt(landmarks[11], landmarks[12])
+      };
+    }
+
+    // =========================================================================
+    // 4. HIGH-CONTRAST STICK-FIGURE SKELETON RENDERER
+    // =========================================================================
+    function drawSkeletonOnCanvas(ctx, width, height, landmarks, metrics, isSimulator = false) {
+      ctx.clearRect(0, 0, width, height);
+      if (!state.showSkeleton || !landmarks) return;
+
+      const isRight = state.dominantHand === 'right';
+      const toPx = (pt) => ({ x: pt.x * width, y: pt.y * height });
+
+      const drawBone = (idxA, idxB, color, lineWidth = 4) => {
+        const a = landmarks[idxA];
+        const b = landmarks[idxB];
+        if (!a || !b) return;
+        if ((a.visibility !== undefined && a.visibility < 0.35) || (b.visibility !== undefined && b.visibility < 0.35)) return;
+        const pA = toPx(a);
+        const pB = toPx(b);
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      };
+
+      // Torso & Shoulders (Cyan)
+      drawBone(11, 12, '#22D3EE', 5);
+      drawBone(23, 24, '#22D3EE', 4);
+      drawBone(11, 23, '#22D3EE', 4);
+      drawBone(12, 24, '#22D3EE', 4);
+
+      // Legs (Magenta)
+      drawBone(23, 25, '#E879F9', 4);
+      drawBone(25, 27, '#E879F9', 4);
+      drawBone(24, 26, '#C084FC', 4);
+      drawBone(26, 28, '#C084FC', 4);
+
+      // Arms (Hitting Arm in Neon Lime #A3E635, Toss Arm in Orange #FB923C)
+      const rightColor = isRight ? '#A3E635' : '#FB923C';
+      const leftColor  = isRight ? '#FB923C' : '#A3E635';
+
+      drawBone(12, 14, rightColor, 5);
+      drawBone(14, 16, rightColor, 5);
+      drawBone(11, 13, leftColor, 4);
+      drawBone(13, 15, leftColor, 4);
+
+      if (landmarks[0]) {
+        const nose = toPx(landmarks[0]);
+        ctx.beginPath();
+        ctx.arc(nose.x, nose.y - 6, 12, 0, Math.PI * 2);
+        ctx.strokeStyle = '#22D3EE';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      const keyJoints = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+      keyJoints.forEach((idx) => {
+        const pt = landmarks[idx];
+        if (!pt || (pt.visibility !== undefined && pt.visibility < 0.35)) return;
+        const p = toPx(pt);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#0B1118';
+        ctx.stroke();
+      });
+
+      if (metrics) {
+        const hitElbowIdx = isRight ? 14 : 13;
+        const frontKneeIdx = isRight ? 25 : 26;
+
+        if (landmarks[hitElbowIdx] && metrics.elbow) {
+          const ep = toPx(landmarks[hitElbowIdx]);
+          drawAnglePill(ctx, ep.x + 12, ep.y - 8, `${metrics.elbow}°`, '#A3E635');
+        }
+        if (landmarks[frontKneeIdx] && metrics.frontKnee) {
+          const kp = toPx(landmarks[frontKneeIdx]);
+          drawAnglePill(ctx, kp.x + 12, kp.y, `${metrics.frontKnee}°`, '#22D3EE');
+        }
+      }
+
+      if (isSimulator && landmarks[16] && landmarks[15]) {
+        const hitWrist = toPx(isRight ? landmarks[16] : landmarks[15]);
+        const hitElbow = toPx(isRight ? landmarks[14] : landmarks[13]);
+        const dx = hitWrist.x - hitElbow.x;
+        const dy = hitWrist.y - hitElbow.y;
+        ctx.beginPath();
+        ctx.moveTo(hitWrist.x, hitWrist.y);
+        ctx.lineTo(hitWrist.x + dx * 0.85, hitWrist.y + dy * 0.85);
+        ctx.strokeStyle = '#FACC15';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    function drawAnglePill(ctx, x, y, text, borderColor) {
+      ctx.font = 'bold 12px Inter, sans-serif';
+      const padX = 6;
+      const textWidth = ctx.measureText(text).width;
+      const boxW = textWidth + padX * 2;
+      const boxH = 20;
+
+      const safeX = Math.min(Math.max(4, x), ctx.canvas.width - boxW - 4);
+      const safeY = Math.min(Math.max(20, y), ctx.canvas.height - 6);
+
+      ctx.fillStyle = 'rgba(11, 17, 24, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(safeX, safeY - 14, boxW, boxH, 6);
+      ctx.fill();
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = borderColor;
+      ctx.fillText(text, safeX + padX, safeY);
+    }
+
+    // =========================================================================
+    // 5. BUILT-IN PRO SERVE BIOMECHANICAL SKELETON SIMULATOR
+    // =========================================================================
+    function getSimulatedProLandmarks(t) {
+      const keyframes = [
+        {
+          t: 0.0,
+          pts: {
+            0:  { x: 0.50, y: 0.26 },
+            11: { x: 0.45, y: 0.34 }, 12: { x: 0.55, y: 0.35 },
+            13: { x: 0.43, y: 0.45 }, 14: { x: 0.56, y: 0.45 },
+            15: { x: 0.48, y: 0.43 }, 16: { x: 0.52, y: 0.43 },
+            23: { x: 0.46, y: 0.56 }, 24: { x: 0.54, y: 0.56 },
+            25: { x: 0.45, y: 0.73 }, 26: { x: 0.55, y: 0.73 },
+            27: { x: 0.44, y: 0.90 }, 28: { x: 0.56, y: 0.90 }
+          }
+        },
+        {
+          t: 0.20,
+          pts: {
+            0:  { x: 0.49, y: 0.27 },
+            11: { x: 0.44, y: 0.34 }, 12: { x: 0.55, y: 0.37 },
+            13: { x: 0.42, y: 0.23 }, 14: { x: 0.59, y: 0.46 },
+            15: { x: 0.41, y: 0.12 }, 16: { x: 0.62, y: 0.38 },
+            23: { x: 0.46, y: 0.57 }, 24: { x: 0.54, y: 0.58 },
+            25: { x: 0.43, y: 0.74 }, 26: { x: 0.56, y: 0.74 },
+            27: { x: 0.44, y: 0.90 }, 28: { x: 0.56, y: 0.90 }
+          }
+        },
+        {
+          t: 0.45,
+          pts: {
+            0:  { x: 0.48, y: 0.31 },
+            11: { x: 0.43, y: 0.35 }, 12: { x: 0.55, y: 0.43 },
+            13: { x: 0.41, y: 0.23 }, 14: { x: 0.63, y: 0.41 },
+            15: { x: 0.40, y: 0.13 }, 16: { x: 0.62, y: 0.27 },
+            23: { x: 0.45, y: 0.61 }, 24: { x: 0.54, y: 0.62 },
+            25: { x: 0.39, y: 0.76 }, 26: { x: 0.58, y: 0.77 },
+            27: { x: 0.44, y: 0.90 }, 28: { x: 0.55, y: 0.90 }
+          }
+        },
+        {
+          t: 0.72,
+          pts: {
+            0:  { x: 0.49, y: 0.24 },
+            11: { x: 0.44, y: 0.33 }, 12: { x: 0.55, y: 0.31 },
+            13: { x: 0.43, y: 0.43 }, 14: { x: 0.59, y: 0.21 },
+            15: { x: 0.46, y: 0.50 }, 16: { x: 0.55, y: 0.33 },
+            23: { x: 0.46, y: 0.53 }, 24: { x: 0.54, y: 0.53 },
+            25: { x: 0.44, y: 0.70 }, 26: { x: 0.55, y: 0.70 },
+            27: { x: 0.44, y: 0.87 }, 28: { x: 0.56, y: 0.88 }
+          }
+        },
+        {
+          t: 0.92,
+          pts: {
+            0:  { x: 0.48, y: 0.19 },
+            11: { x: 0.43, y: 0.28 }, 12: { x: 0.53, y: 0.24 },
+            13: { x: 0.41, y: 0.39 }, 14: { x: 0.52, y: 0.13 },
+            15: { x: 0.43, y: 0.48 }, 16: { x: 0.51, y: 0.03 },
+            23: { x: 0.45, y: 0.48 }, 24: { x: 0.53, y: 0.48 },
+            25: { x: 0.44, y: 0.65 }, 26: { x: 0.54, y: 0.66 },
+            27: { x: 0.43, y: 0.82 }, 28: { x: 0.56, y: 0.83 }
+          }
+        },
+        {
+          t: 1.0,
+          pts: {
+            0:  { x: 0.47, y: 0.27 },
+            11: { x: 0.43, y: 0.35 }, 12: { x: 0.53, y: 0.35 },
+            13: { x: 0.41, y: 0.45 }, 14: { x: 0.46, y: 0.44 },
+            15: { x: 0.42, y: 0.53 }, 16: { x: 0.40, y: 0.54 },
+            23: { x: 0.45, y: 0.56 }, 24: { x: 0.53, y: 0.56 },
+            25: { x: 0.43, y: 0.73 }, 26: { x: 0.55, y: 0.72 },
+            27: { x: 0.42, y: 0.89 }, 28: { x: 0.58, y: 0.86 }
+          }
+        }
+      ];
+
+      let k0 = keyframes[0];
+      let k1 = keyframes[keyframes.length - 1];
+      for (let i = 0; i < keyframes.length - 1; i++) {
+        if (t >= keyframes[i].t && t <= keyframes[i + 1].t) {
+          k0 = keyframes[i];
+          k1 = keyframes[i + 1];
+          break;
+        }
+      }
+
+      const span = (k1.t - k0.t) || 1;
+      const alpha = Math.min(1, Math.max(0, (t - k0.t) / span));
+      const ease = alpha * alpha * (3 - 2 * alpha);
+
+      const landmarks = new Array(33).fill(null);
+      const isLeft = state.dominantHand === 'left';
+
+      Object.keys(k0.pts).forEach((keyStr) => {
+        const idx = parseInt(keyStr, 10);
+        const p0 = k0.pts[idx];
+        const p1 = k1.pts[idx];
+        let x = p0.x + (p1.x - p0.x) * ease;
+        let y = p0.y + (p1.y - p0.y) * ease;
+        if (isLeft) x = 1.0 - x;
+        landmarks[idx] = { x, y, visibility: 1.0 };
+      });
+
+      if (isLeft) {
+        const pairs = [[11, 12], [13, 14], [15, 16], [23, 24], [25, 26], [27, 28]];
+        pairs.forEach(([l, r]) => {
+          const temp = landmarks[l];
+          landmarks[l] = landmarks[r];
+          landmarks[r] = temp;
+        });
+      }
+
+      return landmarks;
+    }
+
+    function getPhaseLabelFromProgress(t) {
+      if (t < 0.30) return "1. 拋球最高點";
+      if (t < 0.60) return "2. 獎盃姿勢";
+      if (t < 0.82) return "3. 拍頭下墜";
+      return "4. 擊球點";
+    }
+
+    // =========================================================================
+    // 6. MAIN RENDER & POSE DETECTION LOOP
+    // =========================================================================
+    function syncCanvasResolution(canvas, stageEl) {
+      const rect = stageEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
+          canvas.width = Math.round(rect.width);
+          canvas.height = Math.round(rect.height);
+        }
+      }
+    }
+
+    function renderLoop(timestamp) {
+      const userStage = document.getElementById('userStage');
+      syncCanvasResolution(userCanvas, userStage);
+
+      if (userVideo.readyState >= 2 && state.isModelReady && userVideo.src) {
+        const scrubber = document.getElementById('userScrubber');
+        if (userVideo.duration) {
+          scrubber.value = (userVideo.currentTime / userVideo.duration) * 100;
+          document.getElementById('userFrameTime').textContent = `${userVideo.currentTime.toFixed(2)}s`;
+        }
+
+        if (userVideo.currentTime !== state.lastUserVideoTime) {
+          state.lastUserVideoTime = userVideo.currentTime;
+          try {
+            const result = state.poseLandmarker.detectForVideo(userVideo, performance.now());
+            if (result.landmarks && result.landmarks.length > 0) {
+              state.userLandmarks = result.landmarks[0];
+              state.userAngles = extractServeMetrics(state.userLandmarks);
+            } else {
+              state.userLandmarks = null;
+              state.userAngles = null;
+            }
+          } catch (e) {}
+        }
+        drawSkeletonOnCanvas(userCtx, userCanvas.width, userCanvas.height, state.userLandmarks, state.userAngles, false);
+        updateUserTelemetryUI(state.userAngles);
+      }
+
+      const proStage = document.getElementById('proStage');
+      syncCanvasResolution(proCanvas, proStage);
+
+      if (state.proMode === 'simulator') {
+        if (state.proSimPlaying) {
+          const dt = state.lastSimTimestamp ? (timestamp - state.lastSimTimestamp) / 1000 : 0.016;
+          state.proSimProgress += dt * 0.45 * state.playbackSpeed;
+          if (state.proSimProgress > 1.0) state.proSimProgress = 0.0;
+          document.getElementById('proScrubber').value = state.proSimProgress * 100;
+        }
+        state.lastSimTimestamp = timestamp;
+
+        const simLandmarks = getSimulatedProLandmarks(state.proSimProgress);
+        state.proAngles = extractServeMetrics(simLandmarks);
+        drawSkeletonOnCanvas(proCtx, proCanvas.width, proCanvas.height, simLandmarks, state.proAngles, true);
+        updateProTelemetryUI(state.proAngles, getPhaseLabelFromProgress(state.proSimProgress));
+      } else if (proVideo.readyState >= 2 && state.isModelReady) {
+        if (proVideo.duration) {
+          document.getElementById('proScrubber').value = (proVideo.currentTime / proVideo.duration) * 100;
+        }
+        if (proVideo.currentTime !== state.lastProVideoTime) {
+          state.lastProVideoTime = proVideo.currentTime;
+          try {
+            const res = state.poseLandmarker.detectForVideo(proVideo, performance.now() + 1);
+            const lm = res.landmarks && res.landmarks[0] ? res.landmarks[0] : null;
+            state.proAngles = lm ? extractServeMetrics(lm) : null;
+            drawSkeletonOnCanvas(proCtx, proCanvas.width, proCanvas.height, lm, state.proAngles, false);
+            updateProTelemetryUI(state.proAngles, `${proVideo.currentTime.toFixed(2)}s`);
+          } catch (e) {}
+        }
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    // =========================================================================
+    // 7. UI UPDATE & STRICT UPLOAD VALIDATION GUARDRAILS
+    // =========================================================================
+    function updateUserTelemetryUI(angles) {
+      const fmt = (val) => (val !== null && val !== undefined ? `${val}°` : '--°');
+      document.getElementById('hudUserElbow').textContent = fmt(angles?.elbow);
+      document.getElementById('hudUserFrontKnee').textContent = fmt(angles?.frontKnee);
+      document.getElementById('hudUserBackKnee').textContent = fmt(angles?.backKnee);
+      document.getElementById('hudUserShoulderTilt').textContent = fmt(angles?.shoulderTilt);
+
+      document.getElementById('cardUserElbow').textContent = fmt(angles?.elbow);
+      document.getElementById('cardUserFrontKnee').textContent = fmt(angles?.frontKnee);
+      document.getElementById('cardUserBackKnee').textContent = fmt(angles?.backKnee);
+      document.getElementById('cardUserShoulderTilt').textContent = fmt(angles?.shoulderTilt);
+    }
+
+    function updateProTelemetryUI(angles, badgeText) {
+      const fmt = (val) => (val !== null && val !== undefined ? `${val}°` : '--°');
+      document.getElementById('proPhaseBadge').textContent = badgeText;
+      document.getElementById('hudProElbow').textContent = fmt(angles?.elbow);
+      document.getElementById('hudProFrontKnee').textContent = fmt(angles?.frontKnee);
+      document.getElementById('hudProBackKnee').textContent = fmt(angles?.backKnee);
+      document.getElementById('hudProShoulderTilt').textContent = fmt(angles?.shoulderTilt);
+
+      document.getElementById('cardProElbow').textContent = fmt(angles?.elbow);
+      document.getElementById('cardProFrontKnee').textContent = fmt(angles?.frontKnee);
+      document.getElementById('cardProBackKnee').textContent = fmt(angles?.backKnee);
+      document.getElementById('cardProShoulderTilt').textContent = fmt(angles?.shoulderTilt);
+    }
+
+    function showToast(msg, icon = "💡") {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastIcon').textContent = icon;
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 4800);
+    }
+
+    function showUploadGuardrailBlock(title, description) {
+      const overlay = document.getElementById('uploadAlertOverlay');
+      document.getElementById('uploadAlertTitle').textContent = title;
+      document.getElementById('uploadAlertDesc').textContent = description;
+      overlay.classList.remove('hidden');
+      showToast(title, "⚠️");
+    }
+
+    window.handleVideoUpload = function(event, target) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const sizeMB = file.size / (1024 * 1024);
+
+      // Guardrail 1: Strict 50MB File Size Limit
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        if (target === 'user') {
+          showUploadGuardrailBlock(
+            `檔案過大（${sizeMB.toFixed(1)} MB > 50 MB 上限）`,
+            `為免手機 Safari 解碼過載閃退，請先喺 iPhone 相簿點擊「編輯」，將開波片段裁剪至 3–5 秒單次動作，或以 1080p 匯出後再上載。`
+          );
+        } else {
+          showToast(`參考影片超過 50MB 上限（目前 ${sizeMB.toFixed(1)} MB），請裁剪後再試。`, "⚠️");
+        }
+        event.target.value = '';
+        return;
+      }
+
+      const url = URL.createObjectURL(file);
+
+      if (target === 'user') {
+        // Probe metadata first before committing video to canvas
+        const probeVideo = document.createElement('video');
+        probeVideo.preload = 'metadata';
+        probeVideo.src = url;
+
+        probeVideo.onloadedmetadata = () => {
+          const duration = probeVideo.duration;
+
+          // Guardrail 2: Hard block if duration > 15s
+          if (duration > HARD_MAX_DURATION_SEC) {
+            URL.revokeObjectURL(url);
+            showUploadGuardrailBlock(
+              `影片過長（${duration.toFixed(1)} 秒 > 15 秒上限）`,
+              `單次網球開波動作只需約 3–5 秒。請先喺 iPhone「相片」App 裁剪走執波及前後多餘時間（保留 3–5 秒），骨架分析會快好多同準好多！`
+            );
+            event.target.value = '';
+            return;
+          }
+
+          // Passed guardrails -> load into player
+          document.getElementById('uploadAlertOverlay').classList.add('hidden');
+          state.currentFileName = file.name;
+          userVideo.src = url;
+          userVideo.playbackRate = state.playbackSpeed;
+
+          userVideo.onloadeddata = () => {
+            document.getElementById('userEmptyState').classList.add('hidden');
+            document.getElementById('userLiveHud').classList.remove('hidden');
+            state.lastUserVideoTime = -1;
+            userVideo.currentTime = 0.05;
+
+            const statusEl = document.getElementById('uploadSpecStatus');
+            if (duration > OPTIMAL_MAX_DURATION_SEC) {
+              statusEl.innerHTML = `<span class="text-amber-300">⚠️ ${duration.toFixed(1)}s / ${sizeMB.toFixed(1)}MB（建議裁剪至 3–5s 更佳）</span>`;
+              showToast(`已載入影片（${duration.toFixed(1)} 秒）。提示：下次裁剪至 3–5 秒分析效果最佳！`, "⚠️");
+            } else {
+              statusEl.innerHTML = `<span class="text-court-lime">✅ 黃金規格：${duration.toFixed(1)}s · ${sizeMB.toFixed(1)}MB</span>`;
+              showToast(`完美！已載入 ${duration.toFixed(1)} 秒開波片（${sizeMB.toFixed(1)} MB），火柴人骨架追蹤已啟動。`, "✅");
+            }
+          };
+        };
+
+        probeVideo.onerror = () => {
+          URL.revokeObjectURL(url);
+          showUploadGuardrailBlock(
+            "無法讀取影片格式",
+            "如你喺相簿揀選嘅影片仍儲存喺 iCloud，請先喺相簿播放一次下載至本機，或轉為 H.264 MP4 格式再試。"
+          );
+        };
+      } else {
+        // Pro Reference Video Upload
+        state.proMode = 'video';
+        state.proSimPlaying = false;
+        proVideo.classList.remove('hidden');
+        document.getElementById('proSimPhasePills').classList.add('hidden');
+        document.getElementById('proModeLabel').textContent = `參考片：${file.name.slice(0, 12)}`;
+        proVideo.src = url;
+        proVideo.playbackRate = state.playbackSpeed;
+        proVideo.onloadeddata = () => {
+          state.lastProVideoTime = -1;
+          proVideo.currentTime = 0.05;
+          showToast(`已載入職業參考影片：${file.name}`);
+        };
+      }
+    };
+
+    // =========================================================================
+    // 8. INTERACTIVE CONTROLS
+    // =========================================================================
+    window.activateProSimulator = function() {
+      state.proMode = 'simulator';
+      proVideo.pause();
+      proVideo.classList.add('hidden');
+      document.getElementById('proSimPhasePills').classList.remove('hidden');
+      document.getElementById('proModeLabel').textContent = '職業標準生物力學模擬';
+      showToast("已切換至內置職業球員火柴人骨架模型。");
+    };
+
+    window.setProSimProgress = function(val) {
+      state.proMode = 'simulator';
+      state.proSimPlaying = false;
+      state.proSimProgress = val;
+      document.getElementById('proScrubber').value = val * 100;
+    };
+
+    window.setDominantHand = function(hand) {
+      state.dominantHand = hand;
+      const btnR = document.getElementById('btnHandRight');
+      const btnL = document.getElementById('btnHandLeft');
+      if (hand === 'right') {
+        btnR.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-court-lime text-court-dark shadow";
+        btnL.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white";
+      } else {
+        btnL.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-court-lime text-court-dark shadow";
+        btnR.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white";
+      }
+      state.lastUserVideoTime = -1;
+      state.lastProVideoTime = -1;
+      showToast(`已切換持拍手為：${hand === 'right' ? '右手 (Right)' : '左手 (Left)'}`);
+    };
+
+    window.toggleSkeletonOverlay = function() {
+      state.showSkeleton = !state.showSkeleton;
+      const btn = document.getElementById('btnToggleSkeleton');
+      btn.innerHTML = state.showSkeleton
+        ? `<span class="w-2 h-2 rounded-full bg-court-cyan"></span>火柴人骨架：開`
+        : `<span class="w-2 h-2 rounded-full bg-slate-500"></span>火柴人骨架：關`;
+      if (!state.showSkeleton) {
+        userCtx.clearRect(0, 0, userCanvas.width, userCanvas.height);
+        proCtx.clearRect(0, 0, proCanvas.width, proCanvas.height);
+      }
+    };
+
+    window.toggleSinglePlay = function(target) {
+      if (target === 'user') {
+        if (!userVideo.src) return showToast("請先上載你嘅開波影片！", "⚠️");
+        userVideo.paused ? userVideo.play() : userVideo.pause();
+      } else {
+        if (state.proMode === 'simulator') {
+          state.proSimPlaying = !state.proSimPlaying;
+        } else if (proVideo.src) {
+          proVideo.paused ? proVideo.play() : proVideo.pause();
+        }
+      }
+    };
+
+    window.toggleSyncPlay = function() {
+      const hasUser = Boolean(userVideo.src);
+      const shouldPlay = hasUser ? userVideo.paused : !state.proSimPlaying;
+
+      if (hasUser) {
+        shouldPlay ? userVideo.play() : userVideo.pause();
+      }
+      if (state.proMode === 'simulator') {
+        state.proSimPlaying = shouldPlay;
+      } else if (proVideo.src) {
+        shouldPlay ? proVideo.play() : proVideo.pause();
+      }
+    };
+
+    window.stepFrame = function(target, direction) {
+      const frameStep = 1 / 60; // 60fps precision stepping
+      if (target === 'user' && userVideo.src) {
+        userVideo.pause();
+        userVideo.currentTime = Math.max(0, Math.min(userVideo.duration || 0, userVideo.currentTime + direction * frameStep));
+      } else if (target === 'pro') {
+        if (state.proMode === 'simulator') {
+          state.proSimPlaying = false;
+          state.proSimProgress = (state.proSimProgress + direction * 0.02 + 1) % 1;
+          document.getElementById('proScrubber').value = state.proSimProgress * 100;
+        } else if (proVideo.src) {
+          proVideo.pause();
+          proVideo.currentTime = Math.max(0, Math.min(proVideo.duration || 0, proVideo.currentTime + direction * frameStep));
+        }
+      }
+    };
+
+    window.stepSyncFrames = function(direction) {
+      stepFrame('user', direction);
+      stepFrame('pro', direction);
+    };
+
+    window.scrubVideo = function(target, percentVal) {
+      const pct = parseFloat(percentVal) / 100;
+      if (target === 'user' && userVideo.duration) {
+        userVideo.pause();
+        userVideo.currentTime = pct * userVideo.duration;
+      } else if (target === 'pro') {
+        if (state.proMode === 'simulator') {
+          state.proSimPlaying = false;
+          state.proSimProgress = pct;
+        } else if (proVideo.duration) {
+          proVideo.pause();
+          proVideo.currentTime = pct * proVideo.duration;
+        }
+      }
+    };
+
+    window.setPlaybackSpeed = function(speed) {
+      state.playbackSpeed = speed;
+      userVideo.playbackRate = speed;
+      proVideo.playbackRate = speed;
+      document.querySelectorAll('.speed-btn').forEach((btn) => {
+        btn.className = "speed-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white";
+      });
+      const activeBtn = document.getElementById(`spd-${speed}`);
+      if (activeBtn) {
+        activeBtn.className = "speed-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-court-lime text-court-dark";
+      }
+    };
+
+    // =========================================================================
+    // 9. KEYFRAME CAPTURE, DIAGNOSTICS & LOCALSTORAGE HISTORY
+    // =========================================================================
+    window.capturePhaseKeyframe = function(phaseKey) {
+      if (!userVideo.src || !state.userAngles) {
+        showToast("請先上載開波影片，並確保畫面已偵測到火柴人骨架！", "⚠️");
+        return;
+      }
+
+      const thumbCanvas = document.createElement('canvas');
+      thumbCanvas.width = 320;
+      thumbCanvas.height = 180;
+      const tCtx = thumbCanvas.getContext('2d');
+      tCtx.fillStyle = '#090E14';
+      tCtx.fillRect(0, 0, 320, 180);
+
+      const vw = userVideo.videoWidth || 16;
+      const vh = userVideo.videoHeight || 9;
+      const scale = Math.min(320 / vw, 180 / vh);
+      const dw = vw * scale;
+      const dh = vh * scale;
+      const dx = (320 - dw) / 2;
+      const dy = (180 - dh) / 2;
+
+      tCtx.drawImage(userVideo, dx, dy, dw, dh);
+      if (state.userLandmarks && state.showSkeleton) {
+        tCtx.save();
+        tCtx.translate(dx, dy);
+        drawSkeletonOnCanvas(tCtx, dw, dh, state.userLandmarks, null, false);
+        tCtx.restore();
+      }
+
+      const snapshotUrl = thumbCanvas.toDataURL('image/jpeg', 0.85);
+      const capturedData = {
+        time: userVideo.currentTime.toFixed(2),
+        angles: { ...state.userAngles },
+        snapshot: snapshotUrl
+      };
+      state.capturedPhases[phaseKey] = capturedData;
+
+      const proPhaseMap = { release: 0.20, trophy: 0.45, drop: 0.72, contact: 0.92 };
+      if (state.proMode === 'simulator' && proPhaseMap[phaseKey] !== undefined) {
+        setProSimProgress(proPhaseMap[phaseKey]);
+      }
+
+      document.getElementById(`phase-time-${phaseKey}`).textContent = `@ ${capturedData.time}s`;
+      const imgBox = document.getElementById(`phase-img-${phaseKey}`);
+      imgBox.className = "aspect-video rounded-lg bg-black border border-court-lime/50 overflow-hidden";
+      imgBox.innerHTML = `<img src="${snapshotUrl}" alt="${phaseKey}" class="w-full h-full object-cover" />`;
+
+      const a = capturedData.angles;
+      document.getElementById(`phase-metrics-${phaseKey}`).innerHTML = `
+        <div class="text-slate-200">手肘: <strong class="text-court-lime">${a.elbow ?? '--'}°</strong> | 前膝: <strong class="text-court-cyan">${a.frontKnee ?? '--'}°</strong></div>
+        <div class="text-slate-300">肩線傾斜: <strong class="text-court-orange">${a.shoulderTilt ?? '--'}°</strong></div>
+      `;
+
+      const phaseNames = {
+        release: '1. 拋球最高點',
+        trophy: '2. 獎盃姿勢',
+        drop: '3. 拍頭下墜',
+        contact: '4. 擊球點'
+      };
+      showToast(`已鎖定「${phaseNames[phaseKey]}」骨架數據！`, "✅");
+      generateDiagnosticReport();
+    };
+
+    window.clearCapturedPhases = function() {
+      state.capturedPhases = { release: null, trophy: null, drop: null, contact: null };
+      const defaults = {
+        release: '定格後按「1. 拋球最高點」',
+        trophy: '定格後按「2. 獎盃姿勢」',
+        drop: '定格後按「3. 拍頭下墜」',
+        contact: '定格後按「4. 擊球點」'
+      };
+      Object.keys(defaults).forEach((k) => {
+        document.getElementById(`phase-time-${k}`).textContent = '未擷取';
+        const imgBox = document.getElementById(`phase-img-${k}`);
+        imgBox.className = "aspect-video rounded-lg bg-court-card border border-dashed border-court-border flex items-center justify-center text-[11px] text-slate-500 overflow-hidden";
+        imgBox.textContent = defaults[k];
+        document.getElementById(`phase-metrics-${k}`).innerHTML = `<div>手肘: --° | 前膝: --°</div><div>肩線傾斜: --°</div>`;
+      });
+      showToast("已重設所有階段截圖。");
+    };
+
+    window.generateDiagnosticReport = function() {
+      const container = document.getElementById('diagnosticOutput');
+      const { trophy, drop, contact } = state.capturedPhases;
+      const items = [];
+
+      if (trophy) {
+        const { frontKnee, shoulderTilt } = trophy.angles;
+        if (frontKnee !== null) {
+          if (frontKnee > 135) {
+            items.push({
+              badge: "獎盃姿勢 · 屈膝不足",
+              color: "border-amber-500/40 bg-amber-500/10",
+              title: `前膝角度為 ${frontKnee}°（職業標準：110°–130°）`,
+              desc: "你喺蓄力期膝蓋彎曲幅度偏少，下肢蹬地（Leg Drive）嘅彈性勢能未完全儲起，容易變咗單靠手臂出力拉波。",
+              drill: "改善練習：做「無球定格深蹲拋球練習」，拋球到最高點時刻意停留 1 秒感受前膝微蹲蓄力，再向上蹬跳。"
+            });
+          } else if (frontKnee < 105) {
+            items.push({
+              badge: "獎盃姿勢 · 蹲得過深",
+              color: "border-amber-500/40 bg-amber-500/10",
+              title: `前膝角度為 ${frontKnee}°（職業標準：110°–130°）`,
+              desc: "屈膝幅度過深會拖慢向上爆發轉體嘅節奏，令拋球落點低過最佳擊球點。",
+              drill: "改善練習：縮短引拍蓄力時間，保持重心平穩向前上方推送。"
+            });
+          } else {
+            items.push({
+              badge: "獎盃姿勢 · 蓄力理想",
+              color: "border-emerald-500/40 bg-emerald-500/10",
+              title: `前膝角度 ${frontKnee}° 符合職業標準區間！`,
+              desc: "下肢蓄力角度非常紮實，為之後嘅向上蹬地提供良好動力鏈基礎。",
+              drill: "保持節奏：確保蹬地發力時髖部先向前頂入底線內。"
+            });
+          }
+        }
+
+        if (shoulderTilt !== null && shoulderTilt < 22) {
+          items.push({
+            badge: "獎盃姿勢 · 肩線過平",
+            color: "border-amber-500/40 bg-amber-500/10",
+            title: `肩線傾斜僅 ${shoulderTilt}°（職業標準：25°–40°）`,
+            desc: "非持拍肩（拋球手一側）抬得唔夠高，會限制胸椎後仰同拍頭下墜深度。",
+            drill: "改善練習：拋球後刻意將拋球手指向天空多停留半秒，形成明顯「左高右低（右手球員）」嘅肩線斜度。"
+          });
+        }
+      }
+
+      if (drop) {
+        const { elbow } = drop.angles;
+        if (elbow !== null && elbow > 110) {
+          items.push({
+            badge: "拍頭下墜 · 搔背幅度偏淺",
+            color: "border-amber-500/40 bg-amber-500/10",
+            title: `拍頭下墜期手肘角度 ${elbow}°（理想約 65°–95°）`,
+            desc: "手肘未夠放鬆向天指起，球拍拍頭落得唔夠深，會減少揮拍加速距離同上旋空間。",
+            drill: "改善練習：用「襪子裝網球」做連續繞背揮拍練習，感受手腕同前臂完全放鬆自然下墜。"
+          });
+        } else if (elbow !== null) {
+          items.push({
+            badge: "拍頭下墜 · 鞭打動力良好",
+            color: "border-emerald-500/40 bg-emerald-500/10",
+            title: `拍頭下墜手肘角度 ${elbow}°，手肘導引順暢`,
+            desc: "手肘成功向上頂起帶動拍頭下沉，具備良好嘅「鞭打效應」條件。",
+            drill: "進階微調：由拍頭最低點向上揮拍時，配合前臂內旋（Pronation）加速擊球。"
+          });
+        }
+      }
+
+      if (contact) {
+        const { elbow } = contact.angles;
+        if (elbow !== null && elbow < 160) {
+          items.push({
+            badge: "擊球點 · 手臂未完全伸展",
+            color: "border-rose-500/40 bg-rose-500/10",
+            title: `擊球瞬間手肘角度為 ${elbow}°（職業標準：165°–180°）`,
+            desc: "擊球點偏低或太貼近身體，導致手肘屈曲「縮住打」，直接損失球速同過網高度。",
+            drill: "改善練習：將拋球高度再提高約 15–20 cm，並稍微拋入底線前方，強迫自己喺最高點伸直手臂搶點。"
+          });
+        } else if (elbow !== null) {
+          items.push({
+            badge: "擊球點 · 最高點搶點極佳",
+            color: "border-emerald-500/40 bg-emerald-500/10",
+            title: `擊球點手肘角度達 ${elbow}°，接近完全伸展！`,
+            desc: "成功喺最高點迎擊來球，能最大化發揮槓桿力臂同球速。",
+            drill: "保持穩定：留意擊球後身體重心自然落入底線內約 30–50 cm。"
+          });
+        }
+      }
+
+      if (items.length === 0 && state.userAngles) {
+        const a = state.userAngles;
+        items.push({
+          badge: "即時幀數快評",
+          color: "border-court-cyan/40 bg-court-cyan/10",
+          title: `當前畫面：手肘 ${a.elbow ?? '--'}° ｜ 前膝 ${a.frontKnee ?? '--'}° ｜ 肩傾 ${a.shoulderTilt ?? '--'}°`,
+          desc: "你目前正檢視單一影格。建議用「+1 格 / -1 格」去到『2. 獎盃姿勢』同『4. 擊球點』各按一次鎖定按鈕，系統就會出完整階段診斷報告。",
+          drill: "提示：職業球員喺獎盃姿勢前膝約 118°，擊球瞬間手肘伸展至 170° 以上。"
+        });
+      }
+
+      if (items.length === 0) return;
+
+      container.innerHTML = items.map((item) => `
+        <div class="p-3 rounded-xl border ${item.color} space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-white">${item.badge}</span>
+          </div>
+          <p class="text-xs font-bold text-court-lime">${item.title}</p>
+          <p class="text-xs text-slate-300 leading-relaxed">${item.desc}</p>
+          <p class="text-[11px] text-slate-200 bg-court-dark/70 p-2 rounded-lg border border-white/5">🎯 ${item.drill}</p>
+        </div>
+      `).join('');
+    };
+
+    window.saveSessionToHistory = function() {
+      const { release, trophy, drop, contact } = state.capturedPhases;
+      if (!release && !trophy && !drop && !contact) {
+        showToast("請先鎖定最少一個開波階段，再儲存紀錄！", "⚠️");
+        return;
+      }
+
+      const logs = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      logs.unshift({
+        id: Date.now(),
+        date: dateStr,
+        hand: state.dominantHand === 'right' ? '右手' : '左手',
+        fileName: state.currentFileName || '開波練習片段',
+        trophyKnee: trophy?.angles?.frontKnee ?? '--',
+        trophyTilt: trophy?.angles?.shoulderTilt ?? '--',
+        dropElbow: drop?.angles?.elbow ?? '--',
+        contactElbow: contact?.angles?.elbow ?? '--'
+      });
+
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(logs.slice(0, 12)));
+      renderHistoryLogs();
+      showToast("已將今次開波角度數據儲存至本機紀錄！", "💾");
+    };
+
+    window.clearSavedHistory = function() {
+      localStorage.removeItem(HISTORY_STORAGE_KEY);
+      renderHistoryLogs();
+      showToast("已清空本機練波紀錄。");
+    };
+
+    function renderHistoryLogs() {
+      const container = document.getElementById('historyLogsContainer');
+      const logs = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
+      if (logs.length === 0) {
+        container.innerHTML = `<div class="text-slate-500 py-2 col-span-full">暫無已儲存紀錄。鎖定開波階段後按「💾 儲存今次紀錄」即可保存數據。</div>`;
+        return;
+      }
+
+      container.innerHTML = logs.map((log) => `
+        <div class="bg-court-dark border border-court-border rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-court-lime">${log.date} · ${log.hand}</span>
+            <span class="text-slate-400 truncate max-w-[130px]">${log.fileName}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1 text-[11px] font-mono text-slate-300 pt-1 border-t border-white/5">
+            <span>獎盃前膝: <strong class="text-court-cyan">${log.trophyKnee}°</strong></span>
+            <span>獎盃肩傾: <strong class="text-court-orange">${log.trophyTilt}°</strong></span>
+            <span>拍頭手肘: <strong class="text-purple-300">${log.dropElbow}°</strong></span>
+            <span>擊球手肘: <strong class="text-court-lime">${log.contactElbow}°</strong></span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 10. BOOTSTRAP ON WINDOW LOAD
+    // =========================================================================
+    window.addEventListener('load', () => {
+      initPoseLandmarker();
+      renderHistoryLogs();
+      requestAnimationFrame(renderLoop);
+    });
+  </script>
+</body>
+</html>
