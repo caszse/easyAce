@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>網球開波 AI 骨架分析器 V1.7</title>
+  <title>網球開波 AI 骨架分析器 V1.8</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans TC -->
@@ -19,14 +19,14 @@
           },
           colors: {
             court: {
-              bg: '#0B1120',
-              card: '#111827',
-              panel: '#1E293B',
-              border: '#273549',
-              lime: '#A3E635',
-              cyan: '#22D3EE',
-              gold: '#FACC15',
-              emerald: '#10B981',
+              bg: '#0f172a',
+              card: '#131c31',
+              panel: '#1e293b',
+              border: '#2d3b52',
+              lime: '#a3e635',
+              green: '#22c55e',
+              cyan: '#22d3ee',
+              gold: '#facc15',
             }
           }
         }
@@ -35,8 +35,8 @@
   </script>
   <style>
     body {
-      background-color: #0B1120;
-      color: #F8FAFC;
+      background-color: #0f172a;
+      color: #f8fafc;
       overflow-x: hidden;
     }
     .video-stage {
@@ -45,7 +45,7 @@
       height: 55vh;
       min-height: 310px;
       max-height: 540px;
-      background: #060913;
+      background: #070b14;
       overflow: hidden;
     }
     .video-stage video,
@@ -66,19 +66,19 @@
   <!-- 1. 頂部標題列與極簡控制工具列 -->
   <header class="sticky top-0 z-30 bg-court-card/95 backdrop-blur border-b border-court-border px-3 sm:px-4 py-2.5">
     <div class="max-w-4xl mx-auto flex flex-col gap-2">
-      <!-- 第一行：App 圖示 + 標題 + V1.7 徽章 + 模型狀態指示燈 -->
+      <!-- 第一行：App 圖示 + 標題 + 綠色膠囊版號 V1.8 + 模型狀態指示燈 -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <div class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-gradient-to-br from-court-lime to-court-emerald flex items-center justify-center text-court-bg font-black text-base sm:text-lg shadow">
+          <div class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-gradient-to-br from-court-lime to-court-green flex items-center justify-center text-court-bg font-black text-base sm:text-lg shadow">
             🎾
           </div>
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">網球開波 AI 骨架分析器</h1>
-            <span class="shrink-0 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-court-lime/15 text-court-lime border border-court-lime/35">V1.7</span>
+            <span class="shrink-0 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-court-green/20 text-court-lime border border-court-green/40">V1.8</span>
           </div>
         </div>
 
-        <!-- 模型狀態指示燈 -->
+        <!-- 右側模型狀態指示燈 -->
         <div id="aiStatusBadge" class="shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5 animate-spin text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -88,11 +88,11 @@
         </div>
       </div>
 
-      <!-- 第二行：持拍手切換 + 火柴人骨架開關 + 揮拍軌跡開關 + 清除軌跡 -->
+      <!-- 第二行：持拍手切換 + 骨架開關 + 揮拍軌跡開關 + 清除軌跡 -->
       <div class="flex flex-wrap items-center gap-1.5">
-        <!-- 持拍手切換 -->
+        <!-- 持拍手切換（預設右手亮綠高亮） -->
         <div class="flex items-center bg-court-bg p-0.5 rounded-xl border border-court-border">
-          <button id="btnHandRight" onclick="setDominantHand('right')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-court-lime text-court-bg">
+          <button id="btnHandRight" onclick="setDominantHand('right')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-court-lime text-court-bg shadow">
             右手 Right
           </button>
           <button id="btnHandLeft" onclick="setDominantHand('left')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white">
@@ -100,13 +100,13 @@
           </button>
         </div>
 
-        <!-- 火柴人骨架開關 -->
+        <!-- 火柴人骨架開關（預設開） -->
         <button id="btnToggleSkeleton" onclick="toggleSkeletonOverlay()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-court-panel border border-court-border text-court-cyan hover:bg-slate-800 transition flex items-center gap-1.5">
           <span>●</span>
           <span>火柴人骨架：開</span>
         </button>
 
-        <!-- 揮拍軌跡開關 -->
+        <!-- 揮拍軌跡開關（預設開） -->
         <button id="btnToggleRacketTrail" onclick="toggleRacketTrailOverlay()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-court-panel border border-court-border text-court-gold hover:bg-slate-800 transition flex items-center gap-1.5">
           <span>●</span>
           <span>揮拍軌跡：開</span>
@@ -120,24 +120,24 @@
     </div>
   </header>
 
-  <!-- Toast 輕提示橫幅 -->
+  <!-- 輕量訊息通知框（代替 alert） -->
   <div id="toastBanner" class="hidden fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:max-w-sm bg-court-card border border-court-lime/60 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-start gap-2.5">
     <span id="toastIcon" class="text-base">⚡</span>
     <div class="text-xs leading-relaxed" id="toastMessage">通知訊息</div>
   </div>
 
-  <!-- 主畫面單一播放器卡片 -->
+  <!-- 2. 主畫面單一播放器卡片（無任何下方診斷或文字報告面板） -->
   <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-2.5 flex flex-col justify-center">
     <section class="bg-court-card border border-court-border rounded-2xl overflow-hidden shadow-2xl">
 
-      <!-- 2. 播放器頂部列：影片狀態 + 全場唯一上載按鈕 -->
+      <!-- 播放器頂部列：規格狀態 + 全場唯一一粒綠色上載按鈕 -->
       <div class="px-3 py-2 border-b border-court-border flex items-center justify-between gap-2 bg-court-panel/60">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="w-2 h-2 shrink-0 rounded-full bg-court-lime"></span>
-          <span id="uploadSpecStatus" class="text-[11px] font-semibold text-slate-300 truncate">建議 3–5 秒 · 65 格長效波浪光軌</span>
+          <span id="uploadSpecStatus" class="text-[11px] font-semibold text-slate-300 truncate">動態手腕上翹校準 · 65 格長效波浪彩帶</span>
         </div>
-        <label class="shrink-0 cursor-pointer px-3 py-1.5 rounded-xl bg-court-lime hover:bg-lime-300 active:scale-95 text-court-bg font-extrabold text-[11px] sm:text-xs transition shadow flex items-center gap-1">
-          <span>📁 上載開波影片 (≤50MB, 建議3-5秒)</span>
+        <label class="shrink-0 cursor-pointer px-3 py-1.5 rounded-xl bg-court-green hover:bg-emerald-400 active:scale-95 text-court-bg font-extrabold text-[11px] sm:text-xs transition shadow flex items-center gap-1">
+          <span>📁 上載開波影片（≤50MB）</span>
           <input id="inputUserVideo" type="file" accept="video/*,video/mp4,video/quicktime" class="hidden" onchange="handleVideoUpload(event)" />
         </label>
       </div>
@@ -147,16 +147,16 @@
         <video id="userVideo" playsinline webkit-playsinline muted preload="auto"></video>
         <canvas id="userCanvas"></canvas>
 
-        <!-- 純文字空狀態佔位（無重複按鈕） -->
+        <!-- 純文字空狀態提示（不設任何重複大按鈕） -->
         <div id="userEmptyState" class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-court-bg/90 z-10 pointer-events-none">
           <div class="w-12 h-12 rounded-2xl bg-court-card border border-court-border flex items-center justify-center text-2xl mb-2.5">
             🎾
           </div>
-          <p class="text-sm font-bold text-slate-200">撳右上角「📁 上載開波影片」開始分析</p>
-          <p class="text-[11px] text-slate-400 mt-1 max-w-xs">自動追蹤持拍手拍頭最末端，繪製 65 格順滑波浪流光彩帶</p>
+          <p class="text-sm font-bold text-slate-200">點擊右上角「📁 上載開波影片（≤50MB）」</p>
+          <p class="text-[11px] text-slate-400 mt-1 max-w-xs">自動套用動態大陸式握拍上翹角度補償，緊貼拍頭最頂端繪製 65 格波浪彩帶</p>
         </div>
 
-        <!-- 全畫面動態 Loading 轉圈圖示 + 3 步進度 -->
+        <!-- 全畫面半透明 Loading 轉圈進度（1/3 -> 2/3 -> 3/3） -->
         <div id="videoLoadingOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-court-bg/95 backdrop-blur-md z-30">
           <div class="relative w-14 h-14 mb-3.5 flex items-center justify-center">
             <div class="absolute inset-0 rounded-full border-4 border-court-border"></div>
@@ -168,23 +168,23 @@
             1/3 讀取影片檔案...
           </h3>
           <p id="loadingStepSub" class="text-xs text-slate-400 max-w-xs mb-3.5">
-            正在載入本地影片，請稍候...
+            正在讀取本地影片，請稍候...
           </p>
 
           <div class="w-full max-w-xs grid grid-cols-3 gap-1.5 text-[11px] font-bold">
             <div id="stepPill1" class="px-2 py-1.5 rounded-lg bg-court-lime/20 text-court-lime border border-court-lime/40">
-              1/3 讀取檔案
+              1/3 讀取影片檔案
             </div>
             <div id="stepPill2" class="px-2 py-1.5 rounded-lg bg-court-card text-slate-500 border border-court-border">
-              2/3 解碼畫面
+              2/3 解碼第一格畫面
             </div>
             <div id="stepPill3" class="px-2 py-1.5 rounded-lg bg-court-card text-slate-500 border border-court-border">
-              3/3 偵測骨架
+              3/3 偵測火柴人骨架
             </div>
           </div>
         </div>
 
-        <!-- 8 秒解碼逾時 / 格式異常提示層 -->
+        <!-- 8 秒解碼逾時或格式異常提示框 -->
         <div id="uploadAlertOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-court-bg/95 z-40">
           <div class="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-xl mb-2">
             ⚠️
@@ -192,11 +192,11 @@
           <h3 id="uploadAlertTitle" class="text-sm font-extrabold text-rose-300 mb-1.5">影片載入異常</h3>
           <p id="uploadAlertDesc" class="text-xs text-slate-300 max-w-sm mb-3.5 leading-relaxed"></p>
           <button onclick="dismissUploadAlert()" class="px-4 py-2 rounded-xl bg-court-panel hover:bg-slate-700 text-white font-bold text-xs border border-court-border transition">
-            知道了，關閉提示
+            關閉提示
           </button>
         </div>
 
-        <!-- 左上角半透明即時角度 HUD -->
+        <!-- 左上角半透明精簡 HUD（即時秒數、手肘、前膝、肩傾） -->
         <div id="userLiveHud" class="hidden absolute top-2.5 left-2.5 bg-court-bg/75 backdrop-blur-sm border border-white/15 rounded-xl px-2.5 py-2 text-[11px] space-y-1 pointer-events-none z-20">
           <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-1">
             <span class="font-bold text-slate-200">即時角度</span>
@@ -218,7 +218,7 @@
           </div>
         </div>
 
-        <!-- 右下角波浪彩帶圖例 -->
+        <!-- 右下角精簡圖例 -->
         <div id="visualLegend" class="hidden absolute bottom-2.5 right-2.5 bg-court-bg/75 backdrop-blur-sm border border-white/15 rounded-xl px-2.5 py-1.5 text-[10px] flex items-center gap-2.5 pointer-events-none z-20">
           <span class="flex items-center gap-1 text-slate-200">
             <i class="w-3 h-1 bg-court-gold inline-block rounded-full"></i>球拍棒
@@ -229,32 +229,32 @@
         </div>
       </div>
 
-      <!-- 4. 底部播放與逐格微調控制列 -->
+      <!-- 4. 底部控制列：目前秒數 / 總秒數綠色進度條 + 倍速切換 + 逐格微調 -->
       <div class="p-3 bg-court-bg/95 border-t border-court-border space-y-2.5">
-        <!-- 時間進度條 -->
+        <!-- 時間與綠色進度條 -->
         <div class="flex items-center gap-2.5">
-          <span id="timeCurrentLabel" class="text-[11px] font-mono text-slate-300 w-10 text-right">0.00s</span>
+          <span id="timeCurrentLabel" class="text-[11px] font-mono text-court-lime font-bold w-10 text-right">0.00s</span>
           <input id="userScrubber" type="range" min="0" max="100" step="0.05" value="0" oninput="scrubVideo(this.value)" class="flex-1 accent-court-lime cursor-pointer h-2 bg-court-panel rounded-lg" />
           <span id="timeTotalLabel" class="text-[11px] font-mono text-slate-400 w-10">0.00s</span>
         </div>
 
-        <!-- 速度切換列 + 動作微調列 -->
+        <!-- 倍速切換列 + 動作微調列 -->
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <!-- 倍速切換：0.5 / 0.75 / 1 -->
+          <!-- 倍速：0.5 / 0.75 / 1 -->
           <div class="flex items-center bg-court-card p-1 rounded-xl border border-court-border gap-1">
-            <span class="text-[11px] text-slate-400 px-1.5 font-semibold">倍速</span>
+            <span class="text-[11px] text-slate-400 px-1.5 font-semibold">倍速：</span>
             <button onclick="setPlaybackSpeed(0.5)" id="spd-0.5" class="speed-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition">0.5</button>
             <button onclick="setPlaybackSpeed(0.75)" id="spd-0.75" class="speed-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition">0.75</button>
             <button onclick="setPlaybackSpeed(1)" id="spd-1" class="speed-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-court-lime text-court-bg shadow transition">1</button>
           </div>
 
-          <!-- 逐格與播放控制：◀ -1 格 / ▶ 播放/暫停 / +1 格 ▶ -->
+          <!-- 逐格與播放按鈕：◀ -1 格 / ▶❚ 播放/暫停 / +1 格 ▶ -->
           <div class="flex items-center gap-1.5">
             <button onclick="stepFrame(-1)" class="px-3 py-2 rounded-xl bg-court-panel hover:bg-slate-700 active:scale-95 text-white font-bold text-xs border border-court-border transition">
               ◀ -1 格
             </button>
-            <button id="btnPlayPause" onclick="togglePlay()" class="px-4 py-2 rounded-xl bg-court-emerald hover:bg-emerald-400 active:scale-95 text-court-bg font-extrabold text-xs transition shadow">
-              ▶ 播放/暫停
+            <button id="btnPlayPause" onclick="togglePlay()" class="px-4 py-2 rounded-xl bg-court-green hover:bg-emerald-400 active:scale-95 text-court-bg font-extrabold text-xs transition shadow">
+              ▶❚ 播放/暫停
             </button>
             <button onclick="stepFrame(1)" class="px-3 py-2 rounded-xl bg-court-panel hover:bg-slate-700 active:scale-95 text-white font-bold text-xs border border-court-border transition">
               +1 格 ▶
@@ -275,11 +275,15 @@
     // =========================================================================
     const MAX_FILE_SIZE_MB = 50;
     const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-    const OPTIMAL_MAX_DURATION_SEC = 10;
     const HARD_MAX_DURATION_SEC = 15;
     const DECODE_TIMEOUT_MS = 8000;
     const OFFSCREEN_MAX_WIDTH = 360;
-    const MAX_TRAIL = 65; // 65 格長效保留，完整呈現整個開波揮拍弧線
+    const MAX_TRAIL = 65; // 65 格長效波浪彩帶，完整保留 2–3 秒開波全過程揮拍軌跡
+    const WRIST_COCK_HORIZ_RAD = (68 * Math.PI) / 180; // 水平舉拍時手腕向拇指上方偏轉 68°
+    const WRIST_COCK_HIGH_RAD  = (38 * Math.PI) / 180; // 高舉揮擊時平滑過渡至 38°
+    const RACKET_LENGTH_MULTIPLIER = 2.40; // 27 吋網球拍比例校準：前臂長度之 2.4 倍
+    const JOINT_EMA_ALPHA = 0.68; // 關節座標低延遲指數平滑濾波係數（消除微震）
+    const TIP_EMA_ALPHA   = 0.72; // 拍頭頂端座標指數平滑濾波係數
 
     const state = {
       poseLandmarker: null,
@@ -290,7 +294,9 @@
       playbackSpeed: 1,
       userAngles: null,
       userLandmarks: null,
+      smoothedLandmarks: null,
       racketTrail: [],
+      smoothedTip: null,
       currentBlobUrl: null,
       lastProcessedVideoTime: -1,
       decodeTimeoutId: null,
@@ -301,12 +307,12 @@
     const userCanvas = document.getElementById('userCanvas');
     const userCtx = userCanvas.getContext('2d');
 
-    // 360px 離屏降採樣 Canvas，確保手機運算流暢不卡頓
+    // 360px 離屏 canvas 降採樣極速偵測
     const offscreenCanvas = document.createElement('canvas');
     const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: false });
 
     // =========================================================================
-    // 2. 初始化 MediaPipe Pose Landmarker Lite（GPU 優先，失敗自動降級 CPU）
+    // 2. 初始化 MediaPipe Pose Landmarker Lite 模型
     // =========================================================================
     async function initPoseLandmarker() {
       const badge = document.getElementById('aiStatusBadge');
@@ -326,7 +332,6 @@
             minTrackingConfidence: 0.45
           });
         } catch (gpuErr) {
-          // GPU 委派失敗時自動切換至 CPU 委派確保可用
           state.poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
             baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
             runningMode: "VIDEO",
@@ -348,8 +353,17 @@
     }
 
     // =========================================================================
-    // 3. 3 步載入進度與 iOS Safari 防卡死保護
+    // 3. 3 步 Loading 進度控制器與訊息提示框
     // =========================================================================
+    function showToast(msg, icon = "⚡") {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastIcon').textContent = icon;
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => banner.classList.add('hidden'), 3500);
+    }
+
     function setLoadingStep(stepNum, title, subtitle) {
       document.getElementById('videoLoadingOverlay').classList.remove('hidden');
       document.getElementById('loadingStepTitle').textContent = title;
@@ -386,10 +400,7 @@
     };
 
     // =========================================================================
-    // 4. 嚴格解剖學左右手關節計算與「拍頭最末端」向量延伸
-    //    MediaPipe 定義：
-    //    11=左肩, 12=右肩, 13=左肘, 14=右肘, 15=左腕, 16=右腕, 19=左食指, 20=右食指
-    //    23=左髖, 24=右髖, 25=左膝, 26=右膝, 27=左踝, 28=右踝
+    // 4. 關節角度計算與 V1.8 大陸式握拍幾何校準算法
     // =========================================================================
     function calculateAngle(a, b, c) {
       if (!a || !b || !c) return null;
@@ -410,7 +421,7 @@
       if (!landmarks || landmarks.length < 29) return null;
       const isRight = state.dominantHand === 'right';
 
-      // 右手持拍追蹤右側手臂 (12 -> 14 -> 16)，前腳為左腳 (23 -> 25 -> 27)
+      // 右手持拍鎖定 12(右肩), 14(右肘), 16(右腕)；左手鎖定 11, 13, 15
       const hitShoulder = isRight ? landmarks[12] : landmarks[11];
       const hitElbow    = isRight ? landmarks[14] : landmarks[13];
       const hitWrist    = isRight ? landmarks[16] : landmarks[15];
@@ -427,85 +438,156 @@
     }
 
     /**
-     * 精準定位球拍「拍頭最末端 (Racket Tip)」：
-     * - 右手持拍：鎖定解剖學右臂 14(右肘) -> 16(右腕) -> 20(右食指根)
-     * - 左手持拍：鎖定解剖學左臂 13(左肘) -> 15(左腕) -> 19(左食指根)
-     * - 融合 65% 手腕->食指方向 + 35% 手肘->手腕方向，並向前延伸 2.35 倍前臂長度直達拍頭頂端
+     * 對關鍵關節座標套用指數平滑濾波（EMA Smoothing），消除高速揮拍時的微小偵測抖動
      */
-    function computeVirtualRacketVector(landmarks) {
+    function smoothPoseLandmarks(rawLandmarks) {
+      if (!rawLandmarks || rawLandmarks.length === 0) return null;
+      if (!state.smoothedLandmarks || state.smoothedLandmarks.length !== rawLandmarks.length) {
+        state.smoothedLandmarks = rawLandmarks.map((pt) => ({ ...pt }));
+        return state.smoothedLandmarks;
+      }
+      for (let i = 0; i < rawLandmarks.length; i++) {
+        const raw = rawLandmarks[i];
+        const prev = state.smoothedLandmarks[i];
+        if (!raw) continue;
+        prev.x = prev.x * (1 - JOINT_EMA_ALPHA) + raw.x * JOINT_EMA_ALPHA;
+        prev.y = prev.y * (1 - JOINT_EMA_ALPHA) + raw.y * JOINT_EMA_ALPHA;
+        prev.z = (prev.z ?? 0) * (1 - JOINT_EMA_ALPHA) + (raw.z ?? 0) * JOINT_EMA_ALPHA;
+        prev.visibility = raw.visibility;
+      }
+      return state.smoothedLandmarks;
+    }
+
+    /**
+     * V1.8 動態大陸式握拍手腕上翹角度補償（Dynamic Continental Wrist Cocking Offset）：
+     * 1. 解決舉拍拋球時（前臂接近水平前伸），球拍實際垂直向上但球拍棒平伸偏離約 70° 的問題。
+     * 2. 計算前臂水平程度（horizontalness = |fUx|）：當前臂接近水平（|fUx| -> 1）時，自動向拇指上方
+     *    偏轉約 68°；當手臂高舉接近垂直（|fUx| -> 0）時，動態平滑過渡至 38°。
+     * 3. 延伸至前臂長度之 2.4 倍處，確保末端金色圓點精準落在球拍拍頭最頂端（Racket Tip）。
+     */
+    function computeVirtualRacketVector(landmarks, aspectRatio = 1) {
       if (!landmarks || landmarks.length < 21) return null;
       const isRight = state.dominantHand === 'right';
 
       const elbow = isRight ? landmarks[14] : landmarks[13];
       const wrist = isRight ? landmarks[16] : landmarks[15];
+      const pinky = isRight ? landmarks[18] : landmarks[17];
       const index = isRight ? landmarks[20] : landmarks[19];
 
       if (!elbow || !wrist) return null;
       if (wrist.visibility !== undefined && wrist.visibility < 0.25) return null;
 
-      // 前臂方向單位向量 (手肘 -> 手腕)
-      const fDx = wrist.x - elbow.x;
-      const fDy = wrist.y - elbow.y;
+      // 轉換至等比例像素空間（修正直度/橫度畫面比例，確保旋轉幾何角度不變形）
+      const wx = wrist.x * aspectRatio;
+      const wy = wrist.y;
+      const ex = elbow.x * aspectRatio;
+      const ey = elbow.y;
+
+      // 1. 前臂單位向量（肘 → 腕）
+      const fDx = wx - ex;
+      const fDy = wy - ey;
       const forearmLen = Math.hypot(fDx, fDy) || 0.0001;
       const fUx = fDx / forearmLen;
       const fUy = fDy / forearmLen;
 
-      let dirX = fUx;
-      let dirY = fUy;
+      // 2. 融合手掌向量（腕 → 食指/尾指中點），保留手腕鞭打動態
+      let baseUx = fUx;
+      let baseUy = fUy;
 
-      // 若食指關節點 (20 或 19) 可見，融合 65% 手腕->食指向量 + 35% 前臂向量
-      if (index && (index.visibility === undefined || index.visibility > 0.2)) {
-        const hDx = index.x - wrist.x;
-        const hDy = index.y - wrist.y;
+      const hasIndex = index && (index.visibility === undefined || index.visibility > 0.2);
+      const hasPinky = pinky && (pinky.visibility === undefined || pinky.visibility > 0.2);
+
+      if (hasIndex || hasPinky) {
+        const fingerX = (hasIndex && hasPinky)
+          ? ((index.x + pinky.x) * 0.5) * aspectRatio
+          : (hasIndex ? index.x * aspectRatio : pinky.x * aspectRatio);
+        const fingerY = (hasIndex && hasPinky)
+          ? (index.y + pinky.y) * 0.5
+          : (hasIndex ? index.y : pinky.y);
+
+        const hDx = fingerX - wx;
+        const hDy = fingerY - wy;
         const hLen = Math.hypot(hDx, hDy);
 
         if (hLen > 0.003) {
           const hUx = hDx / hLen;
           const hUy = hDy / hLen;
-          const blendX = hUx * 0.65 + fUx * 0.35;
-          const blendY = hUy * 0.65 + fUy * 0.35;
+          const blendX = hUx * 0.55 + fUx * 0.45;
+          const blendY = hUy * 0.55 + fUy * 0.45;
           const bLen = Math.hypot(blendX, blendY) || 1;
-          dirX = blendX / bLen;
-          dirY = blendY / bLen;
+          baseUx = blendX / bLen;
+          baseUy = blendY / bLen;
         }
       }
 
-      // 延伸 2.35 倍前臂長度，精準到達網球拍拍頭最末端
-      const racketLength = forearmLen * 2.35;
+      // 3. 動態大陸式握拍手腕上翹角度補償：
+      //    水平程度 horizontalness = |fUx|（前臂水平前伸時接近 1.0，垂直舉臂時接近 0.0）
+      //    從高舉時的 38° 平滑過渡至水平舉拍時的 68°（解決舉拍拋球時偏離約 70° 的問題）
+      const horizontalness = Math.min(1, Math.max(0, Math.abs(fUx)));
+      const cockAngleRad = WRIST_COCK_HIGH_RAD + (WRIST_COCK_HORIZ_RAD - WRIST_COCK_HIGH_RAD) * Math.pow(horizontalness, 0.85);
+
+      const cosA = Math.cos(cockAngleRad);
+      const sinA = Math.sin(cockAngleRad);
+
+      // 候選方向 1：逆時針旋轉（當手腕向右前伸時使拍頭向上抬升）
+      const ccwX = baseUx * cosA - baseUy * sinA;
+      const ccwY = baseUx * sinA + baseUy * cosA;
+
+      // 候選方向 2：順時針旋轉（當手腕向左前伸時使拍頭向上抬升）
+      const cwX = baseUx * cosA + baseUy * sinA;
+      const cwY = -baseUx * sinA + baseUy * cosA;
+
+      // 螢幕座標 Y 軸向下為正，Y 較小代表朝向拇指上方抬起（垂直舉拍）
+      let finalUx, finalUy;
+      if (Math.abs(baseUx) >= 0.14) {
+        if (ccwY < cwY) {
+          finalUx = ccwX;
+          finalUy = ccwY;
+        } else {
+          finalUx = cwX;
+          finalUy = cwY;
+        }
+      } else {
+        // 接近垂直最高擊球點時保持自然手腕外展角
+        const sign = isRight ? -1 : 1;
+        const smallAngle = sign * WRIST_COCK_HIGH_RAD * 0.45;
+        finalUx = baseUx * Math.cos(smallAngle) - baseUy * Math.sin(smallAngle);
+        finalUy = baseUx * Math.sin(smallAngle) + baseUy * Math.cos(smallAngle);
+      }
+
+      // 4. 延伸至前臂長度之 2.4 倍處，確保末端金色圓點精準落在球拍拍頭最頂端（Racket Tip）
+      const racketLength = forearmLen * RACKET_LENGTH_MULTIPLIER;
+      const tipX = (wx + finalUx * racketLength) / aspectRatio;
+      const tipY = wy + finalUy * racketLength;
 
       return {
         handle: { x: wrist.x, y: wrist.y },
-        tip: {
-          x: wrist.x + dirX * racketLength,
-          y: wrist.y + dirY * racketLength
-        }
+        tip: { x: tipX, y: tipY }
       };
     }
 
     // =========================================================================
-    // 5. 二次貝茲曲線中點平滑算法：65 格長效流動波浪彩帶
+    // 5. 二次貝茲曲線中點平滑（65 格長效流光波浪彩帶）
     // =========================================================================
     function interpolateRibbonColor(t) {
-      // t = 0.0（最舊尾部：海洋青藍 rgba(34,211,238,0.18)）
-      // t = 0.5（中段揮拍：鮮豔翠綠 rgba(52,211,153,0.75)）
-      // t = 1.0（最新拍頭：螢光金黃 rgba(250,204,21,0.98)）
+      // 透明青藍 (t=0) -> 翠綠 (t=0.5) -> 亮螢光黃 (t=1.0)
       let r, g, b, a;
       if (t < 0.5) {
         const k = t / 0.5;
-        r = Math.round(34 + (52 - 34) * k);
-        g = Math.round(211 + (211 - 211) * k);
-        b = Math.round(238 + (153 - 238) * k);
-        a = 0.18 + (0.75 - 0.18) * k;
+        r = Math.round(34 + (34 - 34) * k);
+        g = Math.round(211 + (197 - 211) * k);
+        b = Math.round(238 + (94 - 238) * k);
+        a = 0.08 + (0.76 - 0.08) * k;
       } else {
         const k = (t - 0.5) / 0.5;
-        r = Math.round(52 + (250 - 52) * k);
-        g = Math.round(211 + (204 - 211) * k);
-        b = Math.round(153 + (21 - 153) * k);
-        a = 0.75 + (0.98 - 0.75) * k;
+        r = Math.round(34 + (250 - 34) * k);
+        g = Math.round(197 + (230 - 197) * k);
+        b = Math.round(94 + (21 - 94) * k);
+        a = 0.76 + (0.98 - 0.76) * k;
       }
       return {
         core: `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`,
-        glow: `rgba(${r}, ${g}, ${b}, ${(a * 0.34).toFixed(3)})`
+        glow: `rgba(${r}, ${g}, ${b}, ${(a * 0.35).toFixed(3)})`
       };
     }
 
@@ -513,7 +595,7 @@
       const n = pts.length;
       if (n < 2) return;
 
-      // 二次貝茲曲線中點分段：以原始拍頭點為控制點、相鄰點中點為起訖錨點，徹底消除直線折角
+      // Quadratic Bezier Midpoint Smoothing：以拍頭軌跡點作為控制點、相鄰點中點作為起訖點
       const segments = [];
       if (n === 2) {
         const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
@@ -536,37 +618,37 @@
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // 第一層：流光外暈（Glow Aura）
+      // 外層柔和流光光暈
       for (let i = 0; i < segCount; i++) {
         const seg = segments[i];
         const t = segCount === 1 ? 1 : i / (segCount - 1);
         const colors = interpolateRibbonColor(t);
-        const taperedWidth = (2.2 + Math.pow(t, 1.2) * 11.0) * scaleFactor;
+        const width = (2.0 + Math.pow(t, 1.15) * 10.5) * scaleFactor;
 
         ctx.beginPath();
         ctx.moveTo(seg.p0.x, seg.p0.y);
         ctx.quadraticCurveTo(seg.cp.x, seg.cp.y, seg.p1.x, seg.p1.y);
         ctx.strokeStyle = colors.glow;
-        ctx.lineWidth = Math.max(3.5, taperedWidth * 2.0);
+        ctx.lineWidth = Math.max(3.2, width * 2.0);
         ctx.stroke();
       }
 
-      // 第二層：高飽和波浪漸變彩帶主體
+      // 主體流光漸變波浪彩帶
       for (let i = 0; i < segCount; i++) {
         const seg = segments[i];
         const t = segCount === 1 ? 1 : i / (segCount - 1);
         const colors = interpolateRibbonColor(t);
-        const coreWidth = (1.8 + Math.pow(t, 1.2) * 8.8) * scaleFactor;
+        const width = (1.6 + Math.pow(t, 1.15) * 8.2) * scaleFactor;
 
         ctx.beginPath();
         ctx.moveTo(seg.p0.x, seg.p0.y);
         ctx.quadraticCurveTo(seg.cp.x, seg.cp.y, seg.p1.x, seg.p1.y);
         ctx.strokeStyle = colors.core;
-        ctx.lineWidth = Math.max(1.6, coreWidth);
+        ctx.lineWidth = Math.max(1.5, width);
         ctx.stroke();
       }
 
-      // 第三層：中央白色流光高光細絲
+      // 中心亮白絲綢高光線
       if (segCount >= 3) {
         for (let i = Math.floor(segCount * 0.25); i < segCount; i++) {
           const seg = segments[i];
@@ -574,8 +656,8 @@
           ctx.beginPath();
           ctx.moveTo(seg.p0.x, seg.p0.y);
           ctx.quadraticCurveTo(seg.cp.x, seg.cp.y, seg.p1.x, seg.p1.y);
-          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.18 + t * 0.52).toFixed(3)})`;
-          ctx.lineWidth = Math.max(0.9, (0.8 + t * 2.2) * scaleFactor);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.16 + t * 0.52).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.9, (0.7 + t * 2.0) * scaleFactor);
           ctx.stroke();
         }
       }
@@ -584,7 +666,7 @@
     }
 
     // =========================================================================
-    // 6. 像素級對齊渲染器（精準計算 object-fit: contain 黑邊偏移）
+    // 6. 像素級對齊渲染器（骨架 + 亮黃球拍棒 + 拍頭金色圓環 + 65 格彩帶）
     // =========================================================================
     function computeRenderedVideoRect(canvasW, canvasH, videoW, videoH) {
       if (!videoW || !videoH) return { x: 0, y: 0, w: canvasW, h: canvasH };
@@ -609,7 +691,6 @@
         y: vRect.y + pt.y * vRect.h
       });
 
-      // 根據球員在畫面中的實際高度動態縮放骨架與彩帶粗幼
       let scaleFactor = 0.85;
       if (landmarks) {
         let minY = 1, maxY = 0;
@@ -625,9 +706,7 @@
         scaleFactor = Math.min(1.25, Math.max(0.45, personHeightPx / 260));
       }
 
-      // -----------------------------------------------------------------------
-      // 圖層 A：65 格長效波浪彩帶 + 金黃色錐形虛擬球拍棒 + 拍頭最末端目標光環
-      // -----------------------------------------------------------------------
+      // 圖層 A：65 格波浪彩帶 + 亮黃色虛擬球拍棒 + 拍頭最頂端金色圓環
       if (state.showRacketTrail) {
         if (state.racketTrail.length > 1) {
           const pixelTrail = state.racketTrail.map((pt) => toPx(pt));
@@ -639,66 +718,53 @@
           const pTip = toPx(racketVec.tip);
 
           ctx.save();
-          // 錐形球拍棒（手腕端較幼 -> 拍頭端較飽滿，帶金色發光）
-          const dx = pTip.x - pHandle.x;
-          const dy = pTip.y - pHandle.y;
-          const len = Math.hypot(dx, dy) || 1;
-          const nx = -dy / len;
-          const ny = dx / len;
-
-          const rStart = Math.max(1.2, 1.8 * scaleFactor);
-          const rEnd   = Math.max(2.6, 4.2 * scaleFactor);
-
-          // 外層金色光暈
+          // 虛擬球拍棒外層發光
           ctx.beginPath();
           ctx.moveTo(pHandle.x, pHandle.y);
           ctx.lineTo(pTip.x, pTip.y);
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.38)';
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)';
           ctx.lineWidth = Math.max(5.0, 8.5 * scaleFactor);
           ctx.lineCap = 'round';
           ctx.stroke();
 
-          // 錐形實體金黃球拍棒
+          // 亮黃色發光虛擬球拍棒核心線條
           ctx.beginPath();
-          ctx.moveTo(pHandle.x + nx * rStart, pHandle.y + ny * rStart);
-          ctx.lineTo(pTip.x + nx * rEnd, pTip.y + ny * rEnd);
-          ctx.lineTo(pTip.x - nx * rEnd, pTip.y - ny * rEnd);
-          ctx.lineTo(pHandle.x - nx * rStart, pHandle.y - ny * rStart);
-          ctx.closePath();
-          ctx.fillStyle = '#FACC15';
-          ctx.fill();
+          ctx.moveTo(pHandle.x, pHandle.y);
+          ctx.lineTo(pTip.x, pTip.y);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = Math.max(2.2, 3.8 * scaleFactor);
+          ctx.lineCap = 'round';
+          ctx.stroke();
 
-          // 拍頭最末端發光目標光環 (Glowing Gold Target Ring)
-          const tipRadius = Math.max(4.0, 6.2 * scaleFactor);
+          // 末端金色圓環標記拍頭最頂端（Racket Tip）
+          const tipRadius = Math.max(4.2, 6.4 * scaleFactor);
           ctx.beginPath();
-          ctx.arc(pTip.x, pTip.y, tipRadius * 1.8, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+          ctx.arc(pTip.x, pTip.y, tipRadius * 1.75, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.30)';
           ctx.fill();
 
           ctx.beginPath();
           ctx.arc(pTip.x, pTip.y, tipRadius, 0, Math.PI * 2);
-          ctx.strokeStyle = '#FACC15';
-          ctx.lineWidth = Math.max(1.8, 2.4 * scaleFactor);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = Math.max(2.0, 2.6 * scaleFactor);
           ctx.stroke();
 
           ctx.beginPath();
           ctx.arc(pTip.x, pTip.y, Math.max(1.8, tipRadius * 0.42), 0, Math.PI * 2);
-          ctx.fillStyle = '#FFFFFF';
+          ctx.fillStyle = '#ffffff';
           ctx.fill();
           ctx.restore();
         }
       }
 
-      // -----------------------------------------------------------------------
-      // 圖層 B：動態幼線火柴人骨架（開啟時顯示）
-      // -----------------------------------------------------------------------
+      // 圖層 B：火柴人骨架（開啟時顯示）
       if (!state.showSkeleton || !landmarks) return;
 
       const lineThick = Math.max(1.4, 2.5 * scaleFactor);
       const dotRadius = Math.max(1.8, 3.0 * scaleFactor);
       const isRight = state.dominantHand === 'right';
-      const rightColor = isRight ? '#A3E635' : '#FB923C';
-      const leftColor  = isRight ? '#FB923C' : '#A3E635';
+      const rightColor = isRight ? '#a3e635' : '#fb923c';
+      const leftColor  = isRight ? '#fb923c' : '#a3e635';
 
       const drawBone = (idxA, idxB, color, widthMult = 1.0) => {
         const a = landmarks[idxA];
@@ -716,19 +782,19 @@
         ctx.stroke();
       };
 
-      // 軀幹與肩線（青藍色）
-      drawBone(11, 12, '#22D3EE', 1.15);
-      drawBone(23, 24, '#22D3EE', 1.0);
-      drawBone(11, 23, '#22D3EE', 1.0);
-      drawBone(12, 24, '#22D3EE', 1.0);
+      // 軀幹與肩線
+      drawBone(11, 12, '#22d3ee', 1.15);
+      drawBone(23, 24, '#22d3ee', 1.0);
+      drawBone(11, 23, '#22d3ee', 1.0);
+      drawBone(12, 24, '#22d3ee', 1.0);
 
-      // 雙腿（紫紅色）
-      drawBone(23, 25, '#E879F9', 1.0);
-      drawBone(25, 27, '#E879F9', 1.0);
-      drawBone(24, 26, '#D946EF', 1.0);
-      drawBone(26, 28, '#D946EF', 1.0);
+      // 雙腿
+      drawBone(23, 25, '#e879f9', 1.0);
+      drawBone(25, 27, '#e879f9', 1.0);
+      drawBone(24, 26, '#d946ef', 1.0);
+      drawBone(26, 28, '#d946ef', 1.0);
 
-      // 雙臂（持拍手螢光綠，非持拍手橙色）
+      // 雙臂
       drawBone(12, 14, rightColor, 1.2);
       drawBone(14, 16, rightColor, 1.2);
       drawBone(11, 13, leftColor, 1.0);
@@ -740,12 +806,12 @@
         const headR = Math.max(3.6, 8.0 * scaleFactor);
         ctx.beginPath();
         ctx.arc(nose.x, nose.y - headR * 0.4, headR, 0, Math.PI * 2);
-        ctx.strokeStyle = '#22D3EE';
+        ctx.strokeStyle = '#22d3ee';
         ctx.lineWidth = Math.max(1.2, 1.8 * scaleFactor);
         ctx.stroke();
       }
 
-      // 關節小圓點
+      // 關節圓點
       const keyJoints = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
       keyJoints.forEach((idx) => {
         const pt = landmarks[idx];
@@ -753,10 +819,10 @@
         const p = toPx(pt);
         ctx.beginPath();
         ctx.arc(p.x, p.y, dotRadius, 0, Math.PI * 2);
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = '#ffffff';
         ctx.fill();
         ctx.lineWidth = Math.max(1, 1.3 * scaleFactor);
-        ctx.strokeStyle = '#0B1120';
+        ctx.strokeStyle = '#0f172a';
         ctx.stroke();
       });
 
@@ -767,11 +833,11 @@
 
         if (landmarks[hitElbowIdx] && metrics.elbow) {
           const ep = toPx(landmarks[hitElbowIdx]);
-          drawCompactAngleTag(ctx, ep.x + 8, ep.y - 6, `${metrics.elbow}°`, '#A3E635', scaleFactor);
+          drawCompactAngleTag(ctx, ep.x + 8, ep.y - 6, `${metrics.elbow}°`, '#a3e635', scaleFactor);
         }
         if (landmarks[frontKneeIdx] && metrics.frontKnee) {
           const kp = toPx(landmarks[frontKneeIdx]);
-          drawCompactAngleTag(ctx, kp.x + 8, kp.y + 4, `${metrics.frontKnee}°`, '#22D3EE', scaleFactor);
+          drawCompactAngleTag(ctx, kp.x + 8, kp.y + 4, `${metrics.frontKnee}°`, '#22d3ee', scaleFactor);
         }
       }
     }
@@ -787,7 +853,7 @@
       const safeX = Math.min(Math.max(4, x), ctx.canvas.width - boxW - 4);
       const safeY = Math.min(Math.max(boxH, y), ctx.canvas.height - 4);
 
-      ctx.fillStyle = 'rgba(11, 17, 32, 0.82)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
       ctx.beginPath();
       ctx.roundRect(safeX, safeY - boxH + 4, boxW, boxH, 5);
       ctx.fill();
@@ -800,7 +866,7 @@
     }
 
     // =========================================================================
-    // 7. 360px 離屏極速偵測與 65 格軌跡記錄迴圈
+    // 7. 360px 離屏偵測與 EMA 低延遲指數平滑濾波（alpha = 0.65）
     // =========================================================================
     function syncCanvasSize() {
       const rect = document.getElementById('userStage').getBoundingClientRect();
@@ -834,23 +900,34 @@
 
     function recordRacketTipPoint(racketVec, currentTime) {
       if (!racketVec) return;
+
       if (state.racketTrail.length > 0) {
         const lastPt = state.racketTrail[state.racketTrail.length - 1];
-        // 往回拖曳時間軸或跳格過大時自動清空舊軌跡，避免產生跨畫面直線
+        // 若往回拉進度條或時間跳躍過大，重置軌跡並重新開始 EMA 濾波
         if (currentTime < lastPt.t - 0.12 || currentTime - lastPt.t > 0.75) {
           state.racketTrail = [];
-        } else {
-          // 輕微指數移動平均 (EMA) 濾除單格微小雜訊，保持高揮速弧度不滯後
-          const smoothAlpha = 0.78;
-          racketVec.tip.x = lastPt.x + (racketVec.tip.x - lastPt.x) * smoothAlpha;
-          racketVec.tip.y = lastPt.y + (racketVec.tip.y - lastPt.y) * smoothAlpha;
+          state.smoothedTip = null;
         }
       }
+
+      // 高速揮拍低延遲指數平滑濾波（EMA Smoothing）
+      if (!state.smoothedTip) {
+        state.smoothedTip = { x: racketVec.tip.x, y: racketVec.tip.y };
+      } else {
+        state.smoothedTip.x = state.smoothedTip.x * (1 - TIP_EMA_ALPHA) + racketVec.tip.x * TIP_EMA_ALPHA;
+        state.smoothedTip.y = state.smoothedTip.y * (1 - TIP_EMA_ALPHA) + racketVec.tip.y * TIP_EMA_ALPHA;
+      }
+
+      // 同步更新虛擬球拍棒末端至平滑後的拍頭座標，確保球拍棒與彩帶 100% 緊貼
+      racketVec.tip.x = state.smoothedTip.x;
+      racketVec.tip.y = state.smoothedTip.y;
+
       state.racketTrail.push({
-        x: racketVec.tip.x,
-        y: racketVec.tip.y,
+        x: state.smoothedTip.x,
+        y: state.smoothedTip.y,
         t: currentTime
       });
+
       if (state.racketTrail.length > MAX_TRAIL) {
         state.racketTrail.shift();
       }
@@ -873,12 +950,16 @@
 
         if (cur !== state.lastProcessedVideoTime) {
           state.lastProcessedVideoTime = cur;
+          const aspectRatio = (userVideo.videoWidth && userVideo.videoHeight)
+            ? (userVideo.videoWidth / userVideo.videoHeight)
+            : 1;
+
           try {
             const result = runDownscaledPoseDetection(userVideo);
             if (result && result.landmarks && result.landmarks.length > 0) {
-              state.userLandmarks = result.landmarks[0];
+              state.userLandmarks = smoothPoseLandmarks(result.landmarks[0]);
               state.userAngles = extractServeMetrics(state.userLandmarks);
-              currentRacketVec = computeVirtualRacketVector(state.userLandmarks);
+              currentRacketVec = computeVirtualRacketVector(state.userLandmarks, aspectRatio);
               recordRacketTipPoint(currentRacketVec, cur);
             } else {
               state.userLandmarks = null;
@@ -907,17 +988,8 @@
     }
 
     // =========================================================================
-    // 8. iOS Safari / Chrome 防卡死影片上載處理器
+    // 8. iOS 防卡死影片上載處理器（主動 video.load() + 8 秒逾時保護）
     // =========================================================================
-    function showToast(msg, icon = "⚡") {
-      const banner = document.getElementById('toastBanner');
-      document.getElementById('toastIcon').textContent = icon;
-      document.getElementById('toastMessage').textContent = msg;
-      banner.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => banner.classList.add('hidden'), 3600);
-    }
-
     window.handleVideoUpload = function(event) {
       const inputEl = event.target;
       const file = inputEl.files?.[0];
@@ -925,52 +997,22 @@
 
       inputEl.value = '';
       state.racketTrail = [];
+      state.smoothedTip = null;
+      state.smoothedLandmarks = null;
       currentRacketVec = null;
 
       state.isLoadingVideo = true;
       document.getElementById('uploadAlertOverlay').classList.add('hidden');
       document.getElementById('userEmptyState').classList.add('hidden');
-      setLoadingStep(1, "1/3 讀取影片檔案...", `正在檢查「${file.name}」（${(file.size / (1024 * 1024)).toFixed(1)} MB）`);
+      setLoadingStep(1, "1/3 讀取影片檔案...", `正在讀取「${file.name}」（${(file.size / (1024 * 1024)).toFixed(1)} MB）`);
 
       const sizeMB = file.size / (1024 * 1024);
       if (file.size > MAX_FILE_SIZE_BYTES) {
         showUploadBlock(
-          `檔案過大（${sizeMB.toFixed(1)} MB > 50 MB 上限）`,
-          "請先喺手機相簿將開波片段裁剪至 3–5 秒單次動作，或以 1080p 匯出後再上載。"
+          `檔案超過上限（${sizeMB.toFixed(1)} MB > 50 MB）`,
+          "請先在手機相簿將開波片段裁剪至 3–5 秒單次動作後再上載。"
         );
-        return;
-      }
-
-      if (state.currentBlobUrl) {
-        URL.revokeObjectURL(state.currentBlobUrl);
-      }
-      const url = URL.createObjectURL(file);
-      state.currentBlobUrl = url;
-
-      setLoadingStep(2, "2/3 解碼第一格畫面...", "正在初始化影片解碼器（若超過 8 秒未完成會自動提示）");
-
-      clearTimeout(state.decodeTimeoutId);
-      state.decodeTimeoutId = setTimeout(() => {
-        if (state.isLoadingVideo) {
-          showUploadBlock(
-            "解碼逾時（超過 8 秒未讀到畫面）",
-            "如影片使用 iPhone HEVC 編碼，請喺相簿按「編輯」微調並「儲存為新剪輯片段」轉成標準 MP4，或改用 Chrome / 檔案 App 選取。"
-          );
-        }
-      }, DECODE_TIMEOUT_MS);
-
-      userVideo.onloadedmetadata = () => {
-        const dur = userVideo.duration;
-        if (dur && dur > HARD_MAX_DURATION_SEC) {
-          userVideo.removeAttribute('src');
-          userVideo.load();
-          showUploadBlock(
-            `影片過長（${dur.toFixed(1)} 秒 > 15 秒上限）`,
-            "單次開波只需約 3–5 秒。請先喺手機相簿裁剪走前後多餘畫面再上載。"
-          );
-          return;
-        }
-        setLoadingStep(3, "3/3 偵測火柴人骨架...", "畫面解碼成功，正在鎖定拍頭最末端位置...");
+        setLoadingStep(3, "3/3 偵測火柴人骨架...", "畫面解碼成功，正在套用動態大陸式握拍上翹校準...");
       };
 
       userVideo.onloadeddata = () => {
@@ -979,36 +1021,67 @@
         document.getElementById('visualLegend').classList.remove('hidden');
         state.lastProcessedVideoTime = -1;
         state.racketTrail = [];
+        state.smoothedTip = null;
+        state.smoothedLandmarks = null;
         userVideo.playbackRate = state.playbackSpeed;
         userVideo.currentTime = 0.02;
 
         if (state.isModelReady) {
           try {
+            const aspectRatio = (userVideo.videoWidth && userVideo.videoHeight)
+              ? (userVideo.videoWidth / userVideo.videoHeight)
+              : 1;
             const res = runDownscaledPoseDetection(userVideo);
             if (res && res.landmarks && res.landmarks.length > 0) {
-              state.userLandmarks = res.landmarks[0];
+              state.userLandmarks = smoothPoseLandmarks(res.landmarks[0]);
               state.userAngles = extractServeMetrics(state.userLandmarks);
-              currentRacketVec = computeVirtualRacketVector(state.userLandmarks);
+              currentRacketVec = computeVirtualRacketVector(state.userLandmarks, aspectRatio);
               recordRacketTipPoint(currentRacketVec, 0.02);
             }
           } catch (e) {}
         }
 
         hideLoadingOverlay();
+        document.getElementById('uploadSpecStatus').innerHTML =
+          `<span class="text-court-lime">⚡ 已載入：${dur.toFixed(1)}s · 65 格波浪彩帶就緒</span>`;
+        showToast("載入完成！已啟用動態手腕上翹校準（68°→38°）與 65 格波浪彩帶。", "🎾");
+      };
 
-        const statusEl = document.getElementById('uploadSpecStatus');
-        if (dur > OPTIMAL_MAX_DURATION_SEC) {
-          statusEl.innerHTML = `<span class="text-amber-300">⚠️ ${dur.toFixed(1)}s · ${sizeMB.toFixed(1)}MB（建議 3–5s）</span>`;
-        } else {
-          statusEl.innerHTML = `<span class="text-court-lime">⚡ 已載入：${dur.toFixed(1)}s · 65 格長效光軌就緒</span>`;
+      userVideo.onloadeddata = () => {
+        const dur = userVideo.duration || 0;
+        document.getElementById('userLiveHud').classList.remove('hidden');
+        document.getElementById('visualLegend').classList.remove('hidden');
+        state.lastProcessedVideoTime = -1;
+        state.racketTrail = [];
+        state.smoothedTip = null;
+        userVideo.playbackRate = state.playbackSpeed;
+        userVideo.currentTime = 0.02;
+
+        if (state.isModelReady) {
+          try {
+            const aspectRatio = (userVideo.videoWidth && userVideo.videoHeight)
+              ? (userVideo.videoWidth / userVideo.videoHeight)
+              : 1;
+            const res = runDownscaledPoseDetection(userVideo);
+            if (res && res.landmarks && res.landmarks.length > 0) {
+              state.userLandmarks = res.landmarks[0];
+              state.userAngles = extractServeMetrics(state.userLandmarks);
+              currentRacketVec = computeVirtualRacketVector(state.userLandmarks, aspectRatio);
+              recordRacketTipPoint(currentRacketVec, 0.02);
+            }
+          } catch (e) {}
         }
-        showToast("載入完成！播放即可觀看完整揮拍波浪彩帶。", "🌊");
+
+        hideLoadingOverlay();
+        document.getElementById('uploadSpecStatus').innerHTML =
+          `<span class="text-court-lime">⚡ 已載入：${dur.toFixed(1)}s · 65 格波浪彩帶就緒</span>`;
+        showToast("載入完成！已啟用大陸式握拍 36° 校準與 65 格波浪彩帶。", "🎾");
       };
 
       userVideo.onerror = () => {
         showUploadBlock(
-          "瀏覽器無法解碼此影片格式",
-          "請確認影片已從 iCloud 下載至手機本機，或喺相簿剪輯儲存一次轉為標準 MP4 再試。"
+          "無法解碼此影片格式",
+          "請確認影片已從 iCloud 下載至手機本機，或於相簿剪輯另存為標準 MP4 後再試。"
         );
       };
 
@@ -1017,18 +1090,20 @@
     };
 
     // =========================================================================
-    // 9. 控制工具列與播放器互動函數
+    // 9. 互動控制按鈕（左右手 / 圖層開關 / 倍速 / 逐格微調）
     // =========================================================================
     window.setDominantHand = function(hand) {
       state.dominantHand = hand;
       state.racketTrail = [];
+      state.smoothedTip = null;
+      state.smoothedLandmarks = null;
       const btnR = document.getElementById('btnHandRight');
       const btnL = document.getElementById('btnHandLeft');
       if (hand === 'right') {
-        btnR.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-court-lime text-court-bg";
+        btnR.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-court-lime text-court-bg shadow";
         btnL.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white";
       } else {
-        btnL.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-court-lime text-court-bg";
+        btnL.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-court-lime text-court-bg shadow";
         btnR.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white";
       }
       state.lastProcessedVideoTime = -1;
@@ -1052,7 +1127,8 @@
 
     window.clearRacketTrail = function() {
       state.racketTrail = [];
-      showToast("已清除波浪彩帶軌跡。", "🧹");
+      state.smoothedTip = null;
+      showToast("已清除 65 格波浪彩帶軌跡。", "🧹");
     };
 
     window.setPlaybackSpeed = function(speed) {
@@ -1073,6 +1149,7 @@
       if (userVideo.paused) {
         if (userVideo.currentTime >= (userVideo.duration || 0) - 0.05) {
           state.racketTrail = [];
+          state.smoothedTip = null;
         }
         userVideo.playbackRate = state.playbackSpeed;
         userVideo.play();
@@ -1095,7 +1172,7 @@
     };
 
     // =========================================================================
-    // 10. 視窗載入後啟動主迴圈
+    // 10. 視窗載入後啟動主渲染迴圈
     // =========================================================================
     window.addEventListener('load', () => {
       initPoseLandmarker();
