@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>網球開波 AI 骨架分析器 V2.0 (極速版)</title>
+  <title>網球開波 AI 骨架分析器 V2.1 (極速版 + Loading)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans TC -->
@@ -43,7 +43,7 @@
       position: relative;
       width: 100%;
       height: 58vh;
-      min-height: 320px;
+      min-height: 330px;
       max-height: 540px;
       background: #06090E;
       overflow: hidden;
@@ -73,9 +73,10 @@
         </div>
         <div>
           <div class="flex items-center gap-1.5">
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">網球開波 AI 骨架分析器 V2.0 (極速版)</h1>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">網球開波 AI 骨架分析器</h1>
+            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-court-lime/15 text-court-lime border border-court-lime/30">V2.1</span>
           </div>
-          <p class="text-[11px] text-slate-400">360px 離屏極速偵測 · 動態幼線骨架 · 單片專注模式</p>
+          <p class="text-[11px] text-slate-400">360px 極速偵測 · 動態幼線骨架 · iOS Safari 防卡死優化</p>
         </div>
       </div>
 
@@ -99,7 +100,10 @@
 
         <!-- AI Status Badge -->
         <div id="aiStatusBadge" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+          <svg class="w-3.5 h-3.5 animate-spin text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
           <span>載入輕量模型中...</span>
         </div>
       </div>
@@ -125,45 +129,76 @@
         </div>
         <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-court-lime hover:bg-lime-300 text-court-dark font-extrabold text-xs transition shadow flex items-center gap-1.5">
           <span>📁 上載開波影片 (≤50MB, 建議3-5秒)</span>
-          <input id="inputUserVideo" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event)" />
+          <input id="inputUserVideoTop" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event)" />
         </label>
       </div>
 
-      <!-- Video + Proportional Skeleton Overlay Stage -->
+      <!-- Video + Proportional Skeleton + Full Loading Overlay Stage -->
       <div class="video-stage" id="userStage">
-        <video id="userVideo" playsinline muted preload="auto"></video>
+        <video id="userVideo" playsinline webkit-playsinline muted preload="auto"></video>
         <canvas id="userCanvas"></canvas>
 
         <!-- Empty State Overlay -->
-        <div id="userEmptyState" class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-court-dark/90">
+        <div id="userEmptyState" class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-court-dark/90 z-10">
           <div class="w-12 h-12 rounded-2xl bg-court-card border border-court-border flex items-center justify-center text-2xl mb-2.5">
             🎾
           </div>
           <p class="text-sm font-extrabold text-white mb-1">上載你嘅開波片段即刻畫出火柴人</p>
           <p class="text-xs text-slate-400 max-w-xs mb-4 leading-relaxed">
-            已開啟 <strong class="text-court-lime">360px 離屏極速偵測</strong> 同 <strong class="text-court-cyan">遠景幼線自動縮放</strong>，支援 iPhone 60fps 逐格分析（上限 50MB / 15 秒）。
+            請用原生 <strong class="text-white">Safari 瀏覽器</strong> 打開本頁，揀選 <strong class="text-court-lime">3–5 秒</strong> 開波片（上限 50MB / 15 秒）。
           </p>
           <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-court-lime hover:bg-lime-300 text-court-dark font-extrabold text-xs transition shadow-lg">
             📁 上載開波影片 (≤50MB, 建議3-5秒)
-            <input type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event)" />
+            <input id="inputUserVideoCenter" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event)" />
           </label>
         </div>
 
-        <!-- Upload Guardrail Warning / Block Overlay -->
-        <div id="uploadAlertOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-court-dark/95 z-20">
-          <div class="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-xl mb-2.5">
-            ✂️
+        <!-- FULL-OVERLAY ANIMATED LOADING SPINNER & 3-STEP PROGRESS -->
+        <div id="videoLoadingOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-court-dark/95 backdrop-blur-md z-30">
+          <!-- Animated Double-Ring Spinner -->
+          <div class="relative w-16 h-16 mb-4 flex items-center justify-center">
+            <div class="absolute inset-0 rounded-full border-4 border-court-border"></div>
+            <div class="absolute inset-0 rounded-full border-4 border-transparent border-t-court-lime border-r-court-cyan animate-spin"></div>
+            <span class="text-xl">🎾</span>
           </div>
-          <h3 id="uploadAlertTitle" class="text-sm font-extrabold text-rose-300 mb-1">影片超出規格限制</h3>
-          <p id="uploadAlertDesc" class="text-xs text-slate-300 max-w-xs mb-4 leading-relaxed"></p>
-          <label class="cursor-pointer px-4 py-2 rounded-xl bg-court-lime hover:bg-lime-300 text-court-dark font-extrabold text-xs transition">
-            重新選擇已裁剪影片
+
+          <!-- Active Step Title -->
+          <h3 id="loadingStepTitle" class="text-sm sm:text-base font-extrabold text-white mb-1">
+            1/3 讀取影片檔案...
+          </h3>
+          <p id="loadingStepSub" class="text-xs text-slate-400 max-w-xs mb-4">
+            正在將本地影片載入至瀏覽器記憶體，請稍候...
+          </p>
+
+          <!-- 3-Step Visual Progress Pills -->
+          <div class="w-full max-w-xs grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+            <div id="stepPill1" class="px-2 py-1.5 rounded-lg bg-court-lime/20 text-court-lime border border-court-lime/40">
+              1/3 讀取檔案
+            </div>
+            <div id="stepPill2" class="px-2 py-1.5 rounded-lg bg-court-card text-slate-500 border border-court-border">
+              2/3 解碼畫面
+            </div>
+            <div id="stepPill3" class="px-2 py-1.5 rounded-lg bg-court-card text-slate-500 border border-court-border">
+              3/3 偵測骨架
+            </div>
+          </div>
+        </div>
+
+        <!-- Upload Guardrail Warning / Timeout Alert Overlay -->
+        <div id="uploadAlertOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-court-dark/95 z-40">
+          <div class="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-xl mb-2.5">
+            ⚠️
+          </div>
+          <h3 id="uploadAlertTitle" class="text-sm font-extrabold text-rose-300 mb-1.5">影片載入異常</h3>
+          <p id="uploadAlertDesc" class="text-xs text-slate-300 max-w-sm mb-4 leading-relaxed"></p>
+          <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-court-lime hover:bg-lime-300 text-court-dark font-extrabold text-xs transition shadow">
+            重新選擇影片檔案
             <input type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="handleVideoUpload(event)" />
           </label>
         </div>
 
         <!-- Real-Time HUD Overlay (Top-Left) -->
-        <div id="userLiveHud" class="hidden absolute top-2.5 left-2.5 bg-court-dark/80 backdrop-blur-sm border border-court-border/80 rounded-xl px-3 py-2 text-[11px] space-y-1 pointer-events-none">
+        <div id="userLiveHud" class="hidden absolute top-2.5 left-2.5 bg-court-dark/80 backdrop-blur-sm border border-court-border/80 rounded-xl px-3 py-2 text-[11px] space-y-1 pointer-events-none z-20">
           <div class="flex items-center justify-between gap-4 border-b border-white/10 pb-1">
             <span class="font-bold text-court-lime">即時生物力學角度</span>
             <span id="userFrameTime" class="text-slate-300 font-mono font-bold">0.00s</span>
@@ -249,9 +284,7 @@
       </div>
 
       <!-- Captured Angles Summary Strip -->
-      <div id="capturedSummaryGrid" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-        <!-- Populated dynamically when phases are captured -->
-      </div>
+      <div id="capturedSummaryGrid" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1"></div>
 
       <!-- Concise Diagnostic Output -->
       <div id="diagnosticOutput" class="space-y-2 text-xs text-slate-300">
@@ -285,8 +318,9 @@
     const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
     const OPTIMAL_MAX_DURATION_SEC = 10;
     const HARD_MAX_DURATION_SEC = 15;
-    const OFFSCREEN_MAX_WIDTH = 360; // Downscale to max 360px width for 80% faster mobile inference
-    const HISTORY_STORAGE_KEY = 'tennis_serve_v2_fast_logs';
+    const DECODE_TIMEOUT_MS = 8000;
+    const OFFSCREEN_MAX_WIDTH = 360;
+    const HISTORY_STORAGE_KEY = 'tennis_serve_v2_1_logs';
 
     const state = {
       poseLandmarker: null,
@@ -297,7 +331,10 @@
       userAngles: null,
       userLandmarks: null,
       currentFileName: '',
+      currentBlobUrl: null,
       lastProcessedVideoTime: -1,
+      decodeTimeoutId: null,
+      isLoadingVideo: false,
       capturedPhases: {
         release: null,
         trophy: null,
@@ -310,7 +347,6 @@
     const userCanvas = document.getElementById('userCanvas');
     const userCtx = userCanvas.getContext('2d');
 
-    // Offscreen canvas for fast 360px downscaled inference
     const offscreenCanvas = document.createElement('canvas');
     const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: false });
 
@@ -346,7 +382,39 @@
     }
 
     // =========================================================================
-    // 3. ANGLE CALCULATIONS
+    // 3. LOADING OVERLAY STEP CONTROLLER
+    // =========================================================================
+    function setLoadingStep(stepNum, title, subtitle) {
+      const overlay = document.getElementById('videoLoadingOverlay');
+      overlay.classList.remove('hidden');
+      document.getElementById('loadingStepTitle').textContent = title;
+      document.getElementById('loadingStepSub').textContent = subtitle;
+
+      const activeCls = "px-2 py-1.5 rounded-lg bg-court-lime/20 text-court-lime border border-court-lime/40 transition";
+      const doneCls   = "px-2 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition";
+      const idleCls   = "px-2 py-1.5 rounded-lg bg-court-card text-slate-500 border border-court-border transition";
+
+      document.getElementById('stepPill1').className = stepNum === 1 ? activeCls : (stepNum > 1 ? doneCls : idleCls);
+      document.getElementById('stepPill2').className = stepNum === 2 ? activeCls : (stepNum > 2 ? doneCls : idleCls);
+      document.getElementById('stepPill3').className = stepNum === 3 ? activeCls : idleCls;
+    }
+
+    function hideLoadingOverlay() {
+      state.isLoadingVideo = false;
+      clearTimeout(state.decodeTimeoutId);
+      document.getElementById('videoLoadingOverlay').classList.add('hidden');
+    }
+
+    function showUploadBlock(title, desc) {
+      hideLoadingOverlay();
+      document.getElementById('uploadAlertTitle').textContent = title;
+      document.getElementById('uploadAlertDesc').textContent = desc;
+      document.getElementById('uploadAlertOverlay').classList.remove('hidden');
+      showToast(title, "⚠️");
+    }
+
+    // =========================================================================
+    // 4. ANGLE CALCULATIONS & PROPORTIONAL SKELETON RENDERER
     // =========================================================================
     function calculateAngle(a, b, c) {
       if (!a || !b || !c) return null;
@@ -387,9 +455,6 @@
       };
     }
 
-    // =========================================================================
-    // 4. DYNAMIC PROPORTIONAL SKELETON RENDERER (CRISP THIN LINES FOR FAR SHOTS)
-    // =========================================================================
     function computeRenderedVideoRect(canvasW, canvasH, videoW, videoH) {
       if (!videoW || !videoH) return { x: 0, y: 0, w: canvasW, h: canvasH };
       const scale = Math.min(canvasW / videoW, canvasH / videoH);
@@ -407,14 +472,12 @@
       ctx.clearRect(0, 0, canvasW, canvasH);
       if (!state.showSkeleton || !landmarks || !userVideo.videoWidth) return;
 
-      // Map normalized coordinates strictly onto the actual object-contain video rectangle
       const vRect = computeRenderedVideoRect(canvasW, canvasH, userVideo.videoWidth, userVideo.videoHeight);
       const toPx = (pt) => ({
         x: vRect.x + pt.x * vRect.w,
         y: vRect.y + pt.y * vRect.h
       });
 
-      // Measure person's vertical bounding box height in pixels to scale stroke & dot size
       let minY = 1, maxY = 0;
       const trackedIndices = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
       trackedIndices.forEach((idx) => {
@@ -426,7 +489,6 @@
       });
 
       const personHeightPx = Math.max(40, (maxY - minY) * vRect.h);
-      // Scale factor: distant player (~100px tall) gets ~1.6px lines & 2.2px dots; close-up (~350px) gets ~3.5px lines & 4.2px dots
       const scaleFactor = Math.min(1.3, Math.max(0.45, personHeightPx / 260));
       const lineThick = Math.max(1.5, 2.8 * scaleFactor);
       const dotRadius = Math.max(2.0, 3.4 * scaleFactor);
@@ -451,25 +513,21 @@
         ctx.stroke();
       };
 
-      // Torso & Shoulders (Cyan)
       drawBone(11, 12, '#22D3EE', 1.15);
       drawBone(23, 24, '#22D3EE', 1.0);
       drawBone(11, 23, '#22D3EE', 1.0);
       drawBone(12, 24, '#22D3EE', 1.0);
 
-      // Legs (Magenta/Purple)
       drawBone(23, 25, '#E879F9', 1.0);
       drawBone(25, 27, '#E879F9', 1.0);
       drawBone(24, 26, '#C084FC', 1.0);
       drawBone(26, 28, '#C084FC', 1.0);
 
-      // Arms (Hitting Arm Neon Lime, Toss Arm Orange)
       drawBone(12, 14, rightColor, 1.2);
       drawBone(14, 16, rightColor, 1.2);
       drawBone(11, 13, leftColor, 1.0);
       drawBone(13, 15, leftColor, 1.0);
 
-      // Proportional Head Circle
       if (landmarks[0]) {
         const nose = toPx(landmarks[0]);
         const headR = Math.max(4, 9 * scaleFactor);
@@ -480,7 +538,6 @@
         ctx.stroke();
       }
 
-      // Proportional Joint Nodes
       const keyJoints = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
       keyJoints.forEach((idx) => {
         const pt = landmarks[idx];
@@ -495,7 +552,6 @@
         ctx.stroke();
       });
 
-      // Compact Angle Tags next to Hitting Elbow & Front Knee
       if (metrics) {
         const hitElbowIdx = isRight ? 14 : 13;
         const frontKneeIdx = isRight ? 25 : 26;
@@ -554,7 +610,6 @@
       const vh = videoEl.videoHeight;
       if (!vw || !vh) return null;
 
-      // Downscale frame to max 360px width on offscreen canvas to slash GPU/CPU overhead by ~80%
       const scale = Math.min(1, OFFSCREEN_MAX_WIDTH / vw);
       const targetW = Math.round(vw * scale);
       const targetH = Math.round(vh * scale);
@@ -581,7 +636,6 @@
           document.getElementById('timeTotalLabel').textContent = `${dur.toFixed(2)}s`;
         }
 
-        // Only run AI detection when video frame timestamp actually advances or changes
         if (cur !== state.lastProcessedVideoTime) {
           state.lastProcessedVideoTime = cur;
           try {
@@ -594,6 +648,10 @@
               state.userAngles = null;
             }
           } catch (e) {}
+
+          if (state.isLoadingVideo) {
+            hideLoadingOverlay();
+          }
         }
 
         drawProportionalSkeleton(userCtx, userCanvas.width, userCanvas.height, state.userLandmarks, state.userAngles);
@@ -612,7 +670,7 @@
     }
 
     // =========================================================================
-    // 6. UPLOAD VALIDATION GUARDRAILS & CONTROLS
+    // 6. IOS SAFARI-SAFE VIDEO UPLOAD HANDLER WITH 3-STEP LOADING & 8S TIMEOUT
     // =========================================================================
     function showToast(msg, icon = "⚡") {
       const banner = document.getElementById('toastBanner');
@@ -620,19 +678,22 @@
       document.getElementById('toastMessage').textContent = msg;
       banner.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => banner.classList.add('hidden'), 4200);
-    }
-
-    function showUploadBlock(title, desc) {
-      document.getElementById('uploadAlertTitle').textContent = title;
-      document.getElementById('uploadAlertDesc').textContent = desc;
-      document.getElementById('uploadAlertOverlay').classList.remove('hidden');
-      showToast(title, "⚠️");
+      window._toastTimer = setTimeout(() => banner.classList.add('hidden'), 4500);
     }
 
     window.handleVideoUpload = function(event) {
-      const file = event.target.files?.[0];
+      const inputEl = event.target;
+      const file = inputEl.files?.[0];
       if (!file) return;
+
+      // Reset file input immediately so selecting the same file again still fires onchange on iOS
+      inputEl.value = '';
+
+      // Show Step 1 Loading Spinner immediately
+      state.isLoadingVideo = true;
+      document.getElementById('uploadAlertOverlay').classList.add('hidden');
+      document.getElementById('userEmptyState').classList.add('hidden');
+      setLoadingStep(1, "1/3 讀取影片檔案...", `正在檢查「${file.name}」（${(file.size / (1024 * 1024)).toFixed(1)} MB）`);
 
       const sizeMB = file.size / (1024 * 1024);
       if (file.size > MAX_FILE_SIZE_BYTES) {
@@ -640,53 +701,88 @@
           `檔案過大（${sizeMB.toFixed(1)} MB > 50 MB 上限）`,
           "請先喺 iPhone 相簿將開波片段裁剪至 3–5 秒單次動作，或以 1080p 匯出後再上載。"
         );
-        event.target.value = '';
         return;
       }
 
+      if (state.currentBlobUrl) {
+        URL.revokeObjectURL(state.currentBlobUrl);
+      }
       const url = URL.createObjectURL(file);
-      const probe = document.createElement('video');
-      probe.preload = 'metadata';
-      probe.src = url;
+      state.currentBlobUrl = url;
+      state.currentFileName = file.name;
 
-      probe.onloadedmetadata = () => {
-        const dur = probe.duration;
-        if (dur > HARD_MAX_DURATION_SEC) {
-          URL.revokeObjectURL(url);
+      // Move to Step 2: Decode First Frame directly on main video element with active load() + 8s timeout
+      setLoadingStep(2, "2/3 解碼第一格畫面...", "正在初始化 iOS Safari 影片解碼器（若卡住超過 8 秒會自動提示）");
+
+      clearTimeout(state.decodeTimeoutId);
+      state.decodeTimeoutId = setTimeout(() => {
+        if (state.isLoadingVideo) {
+          showUploadBlock(
+            "解碼逾時（超過 8 秒未讀到畫面）",
+            "可能原因：(1) 影片使用了 iPhone HEVC 編碼或高幀率封裝，Safari 網頁無法直接解碼；請喺相簿按「編輯」微調並「儲存為新剪輯片段」轉成標準 H.264 MP4。(2) 請確認已改用原生 Safari App 而非內嵌瀏覽器開啟。"
+          );
+        }
+      }, DECODE_TIMEOUT_MS);
+
+      // Attach listeners BEFORE setting src and calling load() for iOS Safari reliability
+      const onMetadataReady = () => {
+        const dur = userVideo.duration;
+        if (dur && dur > HARD_MAX_DURATION_SEC) {
+          userVideo.removeAttribute('src');
+          userVideo.load();
           showUploadBlock(
             `影片過長（${dur.toFixed(1)} 秒 > 15 秒上限）`,
             "單次開波只需約 3–5 秒。請先喺 iPhone 相簿裁剪走執波及前後多餘畫面，骨架反應會快好多！"
           );
-          event.target.value = '';
           return;
         }
+        setLoadingStep(3, "3/3 偵測火柴人骨架...", "畫面解碼成功，正在定位 33 個身體關節點...");
+      };
 
-        document.getElementById('uploadAlertOverlay').classList.add('hidden');
-        state.currentFileName = file.name;
-        userVideo.src = url;
+      const onFrameReady = () => {
+        const dur = userVideo.duration || 0;
+        document.getElementById('userLiveHud').classList.remove('hidden');
+        state.lastProcessedVideoTime = -1;
         userVideo.playbackRate = state.playbackSpeed;
+        userVideo.currentTime = 0.02;
 
-        userVideo.onloadeddata = () => {
-          document.getElementById('userEmptyState').classList.add('hidden');
-          document.getElementById('userLiveHud').classList.remove('hidden');
-          state.lastProcessedVideoTime = -1;
-          userVideo.currentTime = 0.02;
+        // Force one immediate detection pass so skeleton appears without waiting
+        if (state.isModelReady) {
+          try {
+            const res = runDownscaledPoseDetection(userVideo);
+            if (res && res.landmarks && res.landmarks.length > 0) {
+              state.userLandmarks = res.landmarks[0];
+              state.userAngles = extractServeMetrics(state.userLandmarks);
+            }
+          } catch (e) {}
+        }
 
-          const statusEl = document.getElementById('uploadSpecStatus');
-          if (dur > OPTIMAL_MAX_DURATION_SEC) {
-            statusEl.innerHTML = `<span class="text-amber-300">⚠️ ${dur.toFixed(1)}s · ${sizeMB.toFixed(1)}MB（建議 3–5s 更佳）</span>`;
-            showToast(`已載入 ${dur.toFixed(1)} 秒影片，建議下次裁剪至 3–5 秒效果最佳。`, "⚠️");
-          } else {
-            statusEl.innerHTML = `<span class="text-court-lime">⚡ 黃金規格：${dur.toFixed(1)}s · ${sizeMB.toFixed(1)}MB</span>`;
-            showToast(`極速載入完成（${dur.toFixed(1)}s），用「-1 格 / +1 格」可逐格檢視！`, "⚡");
-          }
-        };
+        hideLoadingOverlay();
+
+        const statusEl = document.getElementById('uploadSpecStatus');
+        if (dur > OPTIMAL_MAX_DURATION_SEC) {
+          statusEl.innerHTML = `<span class="text-amber-300">⚠️ ${dur.toFixed(1)}s · ${sizeMB.toFixed(1)}MB（建議 3–5s 更佳）</span>`;
+          showToast(`已載入 ${dur.toFixed(1)} 秒影片，建議下次裁剪至 3–5 秒效果最佳。`, "⚠️");
+        } else {
+          statusEl.innerHTML = `<span class="text-court-lime">⚡ 黃金規格：${dur.toFixed(1)}s · ${sizeMB.toFixed(1)}MB</span>`;
+          showToast(`載入完成（${dur.toFixed(1)}s）！用「-1 格 / +1 格」可逐格檢視。`, "⚡");
+        }
       };
 
-      probe.onerror = () => {
-        URL.revokeObjectURL(url);
-        showUploadBlock("無法讀取影片", "請確認影片已從 iCloud 下載至手機本機，或使用標準 MP4 / MOV 格式。");
+      const onVideoError = () => {
+        showUploadBlock(
+          "瀏覽器無法解碼此影片格式",
+          "請確認：(1) 影片已從 iCloud 下載至手機本機；(2) 如為 Insta360 匯出之 HEVC 影片，請先喺 iPhone 相簿剪輯儲存一次轉為標準 MP4 再上載。"
+        );
       };
+
+      userVideo.onloadedmetadata = onMetadataReady;
+      userVideo.onloadeddata = onFrameReady;
+      userVideo.onerror = onVideoError;
+
+      userVideo.src = url;
+      // Explicitly trigger load() required by iOS Safari for blob URLs
+      userVideo.load();
     };
 
     window.setDominantHand = function(hand) {
@@ -726,7 +822,7 @@
     window.stepFrame = function(direction) {
       if (!userVideo.src) return;
       userVideo.pause();
-      const step = 1 / 60; // 60fps frame step
+      const step = 1 / 60;
       userVideo.currentTime = Math.max(0, Math.min(userVideo.duration || 0, userVideo.currentTime + direction * step));
     };
 
